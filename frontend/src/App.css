@@ -31,6 +31,7 @@
 .button svg, .icon-button svg { flex: none; }
 .primary { background: var(--primary); color: white; box-shadow: 0 1px 2px #1428671a; }
 .primary:hover { background: var(--primary-hover); }
+.primary:disabled, .danger:disabled, .column-create:disabled, .add-column:disabled { opacity: .55; }
 .secondary, .outlined { border-color: #dfe4eb; background: white; color: #414e64; }
 .secondary:hover, .icon-button:hover { background: #edf1f7; }
 .icon-button { width: 34px; height: 34px; padding: 0; color: #617088; }
@@ -94,6 +95,8 @@
 
 .board-scroll { overflow-x: auto; scrollbar-color: #cfd7e6 #f6f8fb; scrollbar-width: thin; padding: 0 var(--gutter) 16px; }
 .board-scroll.is-panning { cursor: grabbing; user-select: none; }
+.board-locked .draggable-issue .issue-open { cursor: pointer; }
+.board-locked .column-drag-surface { cursor: default; }
 .board-track { display: flex; align-items: stretch; gap: 13px; min-height: max(420px, calc(100dvh - 321px)); }
 .board-column { flex: 1 0 219px; min-width: 219px; max-width: 310px; display: flex; flex-direction: column; background: #f3f5f9; border: 1px solid #eef0f5; border-radius: 8px; padding: 0 9px 9px; }
 .board-column.is-over { border-color: #aabcf8; background: #edf2ff; }

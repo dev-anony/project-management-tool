@@ -38,14 +38,15 @@ function IssueCard({ issue, onOpen, handle }) {
   )
 }
 
-function SortableIssue({ issue, onOpen }) {
+function SortableIssue({ issue, onOpen, locked }) {
   const { setNodeRef, setActivatorNodeRef, transform, transition, isDragging, attributes, listeners } = useSortable({
     id: issue.id,
     data: { kind: 'issue', columnId: issue.columnId },
+    disabled: locked,
   })
   return (
     <div ref={setNodeRef} className={`draggable-issue${isDragging ? ' sorting-issue' : ''}`} style={{ transform: CSS.Transform.toString(transform), transition }} onMouseDown={listeners?.onMouseDown} onTouchStart={listeners?.onTouchStart}>
-      <IssueCard issue={issue} onOpen={onOpen} handle={(
+      <IssueCard issue={issue} onOpen={onOpen} handle={!locked && (
         <button ref={setActivatorNodeRef} type="button" className="issue-grip" title="Drag to move issue" {...attributes} {...listeners} aria-label={`Move ${issueKey(issue)}`}>
           <GripVertical size={15} />
         </button>
@@ -54,8 +55,8 @@ function SortableIssue({ issue, onOpen }) {
   )
 }
 
-function BoardColumn({ column, issues, allIssues, menu, setMenu, onColumnAction, onOpen, onCreate, position, last, activeKind }) {
-  const { setNodeRef, setActivatorNodeRef, isOver, isDragging, transform, transition, attributes, listeners } = useSortable({ id: column.id, data: { kind: 'column', columnId: column.id } })
+function BoardColumn({ column, issues, allIssues, menu, setMenu, onColumnAction, onOpen, onCreate, position, last, activeKind, locked }) {
+  const { setNodeRef, setActivatorNodeRef, isOver, isDragging, transform, transition, attributes, listeners } = useSortable({ id: column.id, data: { kind: 'column', columnId: column.id }, disabled: locked })
   return (
     <section ref={setNodeRef} className={`board-column${isOver && activeKind === 'issue' ? ' is-over' : ''}${isDragging ? ' sorting-column' : ''}`} style={activeKind === 'column' ? { transform: CSS.Translate.toString(transform), transition } : undefined} aria-label={column.name}>
       <header className="column-header">
@@ -63,10 +64,10 @@ function BoardColumn({ column, issues, allIssues, menu, setMenu, onColumnAction,
           <span className={`status-dot ${column.tone}`} />
           <h3 title={column.name}>{column.name}</h3>
           <span className="column-count">{issues.length}</span>
-          <button ref={setActivatorNodeRef} type="button" className="column-grip" title="Drag to move column" {...attributes} {...listeners} aria-label={`Move ${column.name} column`}><GripVertical size={15} /></button>
+          {!locked && <button ref={setActivatorNodeRef} type="button" className="column-grip" title="Drag to move column" {...attributes} {...listeners} aria-label={`Move ${column.name} column`}><GripVertical size={15} /></button>}
         </div>
         <div className="popover-anchor column-options">
-          <button type="button" className="icon-button" title="Column actions" aria-label={`${column.name} actions`} aria-expanded={menu === column.id} onClick={() => setMenu(menu === column.id ? null : column.id)}><Ellipsis size={18} /></button>
+          <button type="button" className="icon-button" disabled={locked} title="Column actions" aria-label={`${column.name} actions`} aria-expanded={menu === column.id} onClick={() => setMenu(menu === column.id ? null : column.id)}><Ellipsis size={18} /></button>
           {menu === column.id && (
             <div className="popover column-popover">
               <button type="button" onClick={() => onColumnAction('rename', column.id)}>Rename column</button>
@@ -79,11 +80,11 @@ function BoardColumn({ column, issues, allIssues, menu, setMenu, onColumnAction,
       </header>
       <div className="column-issues">
         <SortableContext items={issues.map((issue) => issue.id)} strategy={verticalListSortingStrategy}>
-          {issues.map((issue) => <SortableIssue key={issue.id} issue={issue} onOpen={onOpen} />)}
+          {issues.map((issue) => <SortableIssue key={issue.id} issue={issue} onOpen={onOpen} locked={locked} />)}
         </SortableContext>
         {!issues.length && <div className="empty-column">{allIssues.length ? 'No matching issues' : 'No issues yet'}</div>}
       </div>
-      <button type="button" className="column-create" onClick={() => onCreate(column.id)}><Plus size={16} /> Create issue</button>
+      <button type="button" className="column-create" disabled={locked} onClick={() => onCreate(column.id)}><Plus size={16} /> Create issue</button>
     </section>
   )
 }
@@ -120,7 +121,7 @@ function boardKeyboardCoordinates(event, args) {
   })
 }
 
-export default function WorkspaceBoard({ columns, issues, allIssues, onOpen, onCreate, onMove, onReorderColumn, onColumnAction, onAdd, menu, setMenu }) {
+export default function WorkspaceBoard({ columns, issues, allIssues, locked, onOpen, onCreate, onMove, onReorderColumn, onColumnAction, onAdd, menu, setMenu }) {
   const [drag, setDrag] = useState(null)
   const [isPanning, setIsPanning] = useState(false)
   const pan = useRef(null)
@@ -171,12 +172,12 @@ export default function WorkspaceBoard({ columns, issues, allIssues, onOpen, onC
 
   return (
     <DndContext sensors={sensors} collisionDetection={collisions} onDragStart={({ active }) => { setDrag({ id: active.id, kind: active.data.current?.kind }); setMenu(null) }} onDragEnd={finishDrop} onDragCancel={() => setDrag(null)}>
-      <div className={`board-scroll${isPanning ? ' is-panning' : ''}`} onPointerDown={startPan} onPointerMove={movePan} onLostPointerCapture={stopPan}>
+      <div className={`board-scroll${isPanning ? ' is-panning' : ''}${locked ? ' board-locked' : ''}`} onPointerDown={startPan} onPointerMove={movePan} onLostPointerCapture={stopPan}>
         <div className="board-track">
           <SortableContext items={columns.map((column) => column.id)} strategy={horizontalListSortingStrategy}>
-            {columns.map((column, index) => <BoardColumn key={column.id} column={column} issues={issues.filter((issue) => issue.columnId === column.id)} allIssues={allIssues.filter((issue) => issue.columnId === column.id)} position={index} last={index === columns.length - 1} activeKind={drag?.kind} menu={menu} setMenu={setMenu} onColumnAction={onColumnAction} onOpen={onOpen} onCreate={onCreate} />)}
+            {columns.map((column, index) => <BoardColumn key={column.id} column={column} issues={issues.filter((issue) => issue.columnId === column.id)} allIssues={allIssues.filter((issue) => issue.columnId === column.id)} position={index} last={index === columns.length - 1} activeKind={drag?.kind} locked={locked} menu={menu} setMenu={setMenu} onColumnAction={onColumnAction} onOpen={onOpen} onCreate={onCreate} />)}
           </SortableContext>
-          <button type="button" className="add-column" onClick={onAdd} aria-label="Add column" title="Add column"><Plus size={19} /></button>
+          <button type="button" className="add-column" disabled={locked} onClick={onAdd} aria-label="Add column" title="Add column"><Plus size={19} /></button>
         </div>
       </div>
       <DragOverlay dropAnimation={null}>{activeIssue && <div className="card-preview"><IssueCard issue={activeIssue} onOpen={() => {}} /></div>}</DragOverlay>

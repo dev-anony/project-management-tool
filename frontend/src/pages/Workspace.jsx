@@ -3,7 +3,7 @@ import { arrayMove } from '@dnd-kit/sortable'
 import { ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Command, Ellipsis, Kanban, LayoutGrid, List, Menu, Plus, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import WorkspaceBoard, { IssueList, WorkspaceSummary } from '../components/WorkspaceBoard.jsx'
 import { IssueDialog, NameDialog } from '../components/WorkspaceDialogs.jsx'
-import { issueKey, loadWorkspace, moveIssue, people, priorities, saveWorkspace, types } from '../services/workspaceStore.js'
+import { fetchWorkspace, issueKey, loadWorkspace, moveIssue, people, priorities, putWorkspace, saveWorkspace, types } from '../services/workspaceStore.js'
 
 const tabs = [
   { name: 'Board', Icon: Kanban },
@@ -17,7 +17,10 @@ function ProjectMark() {
 
 export default function Workspace() {
   const [workspace, setWorkspace] = useState(loadWorkspace)
-  const [writable, setWritable] = useState(true)
+  const [connection, setConnection] = useState({ state: 'loading', message: '' })
+  const [reloadKey, setReloadKey] = useState(0)
+  const revision = useRef(null)
+  const saving = useRef(false)
   const [view, setView] = useState('Board')
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState({ type: '', priority: '', assignee: '' })
@@ -26,6 +29,8 @@ export default function Workspace() {
   const [mobileNav, setMobileNav] = useState(false)
   const searchRef = useRef(null)
   const { name, columns, issues } = workspace
+  const busy = connection.state === 'saving'
+  const locked = busy || connection.state === 'loading' || connection.state === 'offline' || connection.state === 'conflict'
   const filterCount = Object.values(filters).filter(Boolean).length
   const term = query.trim().toLowerCase()
   const isPersonal = view === 'For you'
@@ -33,6 +38,20 @@ export default function Workspace() {
     const matchesSearch = !term || [issueKey(issue), issue.title, issue.label, issue.description, people.find((person) => person.id === issue.assignee)?.name].some((text) => text?.toLowerCase().includes(term))
     return matchesSearch && (!filters.type || filters.type === issue.type) && (!filters.priority || filters.priority === issue.priority) && (!filters.assignee || filters.assignee === (issue.assignee || 'unassigned')) && (!isPersonal || issue.assignee === 'maya')
   })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchWorkspace(controller.signal).then((snapshot) => {
+      if (controller.signal.aborted) return
+      revision.current = snapshot.revision
+      setWorkspace(snapshot.workspace)
+      saveWorkspace(snapshot.workspace)
+      setConnection({ state: 'connected', message: '' })
+    }).catch(() => {
+      if (!controller.signal.aborted) setConnection({ state: 'offline', message: 'Could not load the server board. Showing a read-only copy.' })
+    })
+    return () => controller.abort()
+  }, [reloadKey])
 
   useEffect(() => {
     function shortcuts(event) {
@@ -56,9 +75,34 @@ export default function Workspace() {
     }
   }, [])
 
-  function commit(next) {
-    setWorkspace(next)
-    setWritable(saveWorkspace(next))
+  function refresh() {
+    revision.current = null
+    setConnection({ state: 'loading', message: '' })
+    setDialog(null)
+    setReloadKey((key) => key + 1)
+  }
+
+  async function commit(next) {
+    if (saving.current) return 'A save is already in progress.'
+    if (revision.current === null) return 'Reload the server board before making changes.'
+    saving.current = true
+    setConnection({ state: 'saving', message: '' })
+    try {
+      const snapshot = await putWorkspace(next, revision.current)
+      revision.current = snapshot.revision
+      setWorkspace(snapshot.workspace)
+      saveWorkspace(snapshot.workspace)
+      setConnection({ state: 'connected', message: '' })
+      return ''
+    } catch (error) {
+      const conflict = error.status === 409
+      if (conflict) revision.current = null
+      const message = error.status ? error.message : 'Could not save to the server. Try again.'
+      setConnection({ state: conflict ? 'conflict' : 'error', message })
+      return message
+    } finally {
+      saving.current = false
+    }
   }
 
   function navigate(next) {
@@ -80,17 +124,22 @@ export default function Workspace() {
   const createIssue = (columnId) => openDialog({ type: 'issue', columnId })
   const closeDialog = () => setDialog(null)
 
+  async function saveAndClose(next) {
+    const problem = await commit(next)
+    if (!problem) closeDialog()
+    return problem
+  }
+
   function saveIssue(fields, id) {
     if (id) {
       const old = issues.find((issue) => issue.id === id)
-      if (!old) return
+      if (!old) return 'This issue no longer exists.'
       const updated = issues.map((issue) => issue.id === id ? { ...issue, ...fields } : issue)
-      commit({ ...workspace, issues: old.columnId === fields.columnId ? updated : moveIssue(updated, id, fields.columnId) })
+      return saveAndClose({ ...workspace, issues: old.columnId === fields.columnId ? updated : moveIssue(updated, id, fields.columnId) })
     } else {
       const number = workspace.nextIssue
-      commit({ ...workspace, nextIssue: number + 1, issues: [...issues, { ...fields, number, id: `issue-${number}` }] })
+      return saveAndClose({ ...workspace, nextIssue: number + 1, issues: [...issues, { ...fields, number, id: `issue-${number}` }] })
     }
-    closeDialog()
   }
 
   function columnAction(action, id) {
@@ -120,8 +169,7 @@ export default function Workspace() {
     const next = dialog.id
       ? columns.map((column) => column.id === dialog.id ? { ...column, name: value } : column)
       : [...columns, { id: `column-${crypto.randomUUID()}`, name: value, tone: ['neutral', 'blue', 'violet', 'amber'][columns.length % 4] }]
-    commit({ ...workspace, columns: next })
-    closeDialog()
+    return saveAndClose({ ...workspace, columns: next })
   }
 
   return (
@@ -138,11 +186,11 @@ export default function Workspace() {
             {query ? <button type="button" className="icon-button search-clear" aria-label="Clear search" onClick={() => { setQuery(''); searchRef.current?.focus() }}><X size={14} /></button> : <span className="search-shortcut" aria-hidden="true"><Command size={12} /> K</span>}
           </div>
           <div className="topbar-actions">
-            <button type="button" className="button primary top-create" onClick={() => createIssue()} aria-label="Create issue"><Plus size={17} /><span>Create</span></button>
+            <button type="button" className="button primary top-create" disabled={locked} onClick={() => createIssue()} aria-label="Create issue"><Plus size={17} /><span>Create</span></button>
             <span className="top-divider" />
             <div className="popover-anchor">
               <button type="button" className="avatar profile lavender" title="Maya Chen" aria-label="Account: Maya Chen" aria-expanded={menu === 'profile'} onClick={() => setMenu(menu === 'profile' ? null : 'profile')}>MC</button>
-              {menu === 'profile' && <div className="popover profile-popover"><div><strong>Maya Chen</strong><span>Local workspace</span></div><button type="button" onClick={() => navigate('For you')}><Sparkles size={16} /> My issues</button></div>}
+              {menu === 'profile' && <div className="popover profile-popover"><div><strong>Maya Chen</strong><span>Demo profile</span></div><button type="button" onClick={() => navigate('For you')}><Sparkles size={16} /> My issues</button></div>}
             </div>
           </div>
         </div>
@@ -156,7 +204,7 @@ export default function Workspace() {
           <div className="sidebar-label projects-label">Projects</div>
           <button type="button" className={`nav-item project-nav${!isPersonal ? ' selected' : ''}`} aria-current={!isPersonal ? 'page' : undefined} onClick={() => navigate('Board')}><ProjectMark /><span>{name}</span><ChevronRight className="nav-chevron" size={15} /></button>
         </div>
-        <div className="sidebar-footer"><div className="local-mark" aria-hidden="true"><LayoutGrid size={15} /></div><div><strong>Studio workspace</strong><span>Local project</span></div></div>
+        <div className="sidebar-footer"><div className="local-mark" aria-hidden="true"><LayoutGrid size={15} /></div><div><strong>Studio workspace</strong><span>{connection.state === 'saving' ? 'Saving...' : connection.state === 'loading' ? 'Connecting...' : connection.state === 'connected' ? 'Server connected' : 'Not synced'}</span></div></div>
       </aside>
 
       <main className="workspace-main">
@@ -166,7 +214,7 @@ export default function Workspace() {
             {isPersonal ? <span className="project-mark"><Sparkles size={22} /></span> : <ProjectMark />}
             <div className="project-heading-text"><h1>{isPersonal ? 'For you' : name}</h1><p>{isPersonal ? 'Maya Chen' : 'Software project'}</p></div>
             {!isPersonal && <div className="popover-anchor project-options">
-              <button type="button" className="icon-button outlined" aria-label="Project actions" title="Project actions" aria-expanded={menu === 'project'} onClick={() => setMenu(menu === 'project' ? null : 'project')}><Ellipsis size={20} /></button>
+              <button type="button" className="icon-button outlined" disabled={locked} aria-label="Project actions" title="Project actions" aria-expanded={menu === 'project'} onClick={() => setMenu(menu === 'project' ? null : 'project')}><Ellipsis size={20} /></button>
               {menu === 'project' && <div className="popover"><button type="button" onClick={() => openDialog({ type: 'renameProject' })}>Rename project</button></div>}
             </div>}
           </div>
@@ -190,13 +238,13 @@ export default function Workspace() {
               </div>
             </div>
           </div>
-          {!writable && <p className="storage-warning" role="status">Browser storage is unavailable. Changes will be lost when you reload.</p>}
-          {view === 'Board' ? <WorkspaceBoard columns={columns} issues={visibleIssues} allIssues={issues} onOpen={openIssue} onCreate={createIssue} onMove={(id, columnId, beforeId) => commit({ ...workspace, issues: moveIssue(issues, id, columnId, beforeId) })} onReorderColumn={reorderColumn} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Summary' ? <WorkspaceSummary columns={columns} issues={visibleIssues} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} onOpen={openIssue} />}
+          {connection.message && <div className="storage-warning" role="status">{connection.message} {['offline', 'conflict'].includes(connection.state) && <button type="button" className="text-button" onClick={refresh}>Reload server board</button>}</div>}
+          {view === 'Board' ? <WorkspaceBoard columns={columns} issues={visibleIssues} allIssues={issues} locked={locked} onOpen={openIssue} onCreate={createIssue} onMove={(id, columnId, beforeId) => commit({ ...workspace, issues: moveIssue(issues, id, columnId, beforeId) })} onReorderColumn={reorderColumn} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Summary' ? <WorkspaceSummary columns={columns} issues={visibleIssues} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} onOpen={openIssue} />}
         </div>
       </main>
-      {dialog?.type === 'issue' && <IssueDialog issue={issues.find((issue) => issue.id === dialog.id)} columnId={dialog.columnId} columns={columns} onClose={closeDialog} onSave={saveIssue} onDelete={(id) => { commit({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }); closeDialog() }} />}
-      {(dialog?.type === 'addColumn' || dialog?.type === 'renameColumn') && <NameDialog title={dialog.id ? 'Rename column' : 'Add column'} label="Column name" value={columns.find((column) => column.id === dialog.id)?.name} onClose={closeDialog} onSave={saveColumn} />}
-      {dialog?.type === 'renameProject' && <NameDialog title="Rename project" label="Project name" value={name} onClose={closeDialog} onSave={(value) => { commit({ ...workspace, name: value }); closeDialog() }} />}
+      {dialog?.type === 'issue' && <IssueDialog issue={issues.find((issue) => issue.id === dialog.id)} columnId={dialog.columnId} columns={columns} busy={busy} locked={locked} onClose={closeDialog} onSave={saveIssue} onDelete={(id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) })} />}
+      {(dialog?.type === 'addColumn' || dialog?.type === 'renameColumn') && <NameDialog title={dialog.id ? 'Rename column' : 'Add column'} label="Column name" value={columns.find((column) => column.id === dialog.id)?.name} busy={busy} locked={locked} onClose={closeDialog} onSave={saveColumn} />}
+      {dialog?.type === 'renameProject' && <NameDialog title="Rename project" label="Project name" value={name} busy={busy} locked={locked} onClose={closeDialog} onSave={(value) => saveAndClose({ ...workspace, name: value })} />}
     </div>
   )
 }

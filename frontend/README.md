@@ -9,7 +9,9 @@ In this project, for frontend we used vite build tool for using react.js and its
 
 # Stride project workspace
 
-Run `npm install` and `npm run dev` from this directory. The frontend opens with a sample project, and changes to it are saved in the current browser. The workspace does not require the Express server to run and does not sync with it yet.
+Run `npm install` and `npm run dev` from this directory. Start the backend and MongoDB separately. Vite forwards `/api` to `http://127.0.0.1:5000`; set `WORKSPACE_API_TARGET` in the shell before starting Vite to use a different local API address. For a deployed build, serve `/api` and the frontend on the same origin.
+
+On first connection, the server saves the current browser board (or the sample board if there is no browser copy). After that, MongoDB is the source of truth. If the backend is offline, the browser copy is read-only. The API currently serves a single local board; the demo profile is not a login.
 
 ## React + Vite
 

@@ -1,8 +1,4 @@
 import { MailtrapClient } from "mailtrap";
-import dotenv from "dotenv";
-
-dotenv.config({path: "../../.env"});
-console.log("MAILTRAP_TOKEN:", process.env.MAILTRAP_TOKEN); 
 
 const TOKEN = process.env.MAILTRAP_TOKEN;
 

@@ -56,6 +56,38 @@ export function saveWorkspace(workspace) {
   }
 }
 
+async function workspaceRequest(method, body, signal) {
+  const timeout = AbortSignal.timeout(12000)
+  const response = await fetch('/api/workspace', {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok || !data || !Number.isSafeInteger(data.revision)) {
+    const error = new Error(data?.message || 'Could not connect to the workspace server.')
+    error.status = response.status
+    throw error
+  }
+  return data
+}
+
+export function putWorkspace(workspace, revision, signal) {
+  return workspaceRequest('PUT', { workspace, revision }, signal)
+}
+
+export async function fetchWorkspace(signal) {
+  const snapshot = await workspaceRequest('GET', null, signal)
+  if (snapshot.workspace) return snapshot
+  try {
+    return await putWorkspace(loadWorkspace(), 0, signal)
+  } catch (error) {
+    if (error.status !== 409) throw error
+    return workspaceRequest('GET', null, signal)
+  }
+}
+
 export function issueKey(issue) {
   return `PS-${issue.number}`
 }
