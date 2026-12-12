@@ -1,12 +1,8 @@
 import './App.css'
-import Board from './pages/BoardPage2.jsx'
+import Workspace from './pages/Workspace.jsx'
 
 function App() {
-  return (
-    <>
-    <Board/>
-    </>
-  )
+  return <Workspace />
 }
 
 export default App

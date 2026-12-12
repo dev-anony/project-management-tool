@@ -7,7 +7,11 @@ In this project, for frontend we used vite build tool for using react.js and its
    npm create vite@latest .
 ```
 
-# React + Vite
+# Stride project workspace
+
+Run `npm install` and `npm run dev` from this directory. The frontend opens with a sample project, and changes to it are saved in the current browser. The workspace does not require the Express server to run and does not sync with it yet.
+
+## React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
