@@ -24,6 +24,15 @@ test('production supports a public HTTPS origin and configurable hosting', () =>
   assert.equal(readConfig({ ...env, SERVE_FRONTEND: 'false' }).frontendDist, null);
 });
 
+test('Render supplies the default production origin unless WORKSPACE_URL overrides it', () => {
+  const env = { ...mongo, NODE_ENV: 'production', RENDER_EXTERNAL_URL: 'https://laneform.onrender.com' };
+  assert.equal(readConfig(env).workspaceUrl, 'https://laneform.onrender.com/');
+  assert.equal(readConfig({ ...env, WORKSPACE_URL: '  ' }).workspaceUrl, 'https://laneform.onrender.com/');
+  assert.equal(readConfig({ ...env, WORKSPACE_URL: 'https://laneform.example.com' }).workspaceUrl, 'https://laneform.example.com/');
+  assert.throws(() => readConfig({ ...env, WORKSPACE_URL: 'http://laneform.example.com' }), /public HTTPS origin/);
+  assert.throws(() => readConfig({ ...env, RENDER_EXTERNAL_URL: 'http://laneform.onrender.com' }), /public HTTPS origin/);
+});
+
 test('invalid configuration is rejected without displaying secret values', () => {
   assert.throws(() => readConfig({ MONGO_URI: 'secret-placeholder' }), /^Error: Set MONGO_URI/);
   assert.throws(() => readConfig({ ...mongo, PORT: '65536' }), /PORT/);

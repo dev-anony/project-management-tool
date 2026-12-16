@@ -19,10 +19,11 @@ export function readConfig(env = process.env) {
   const serveFrontend = env.SERVE_FRONTEND || String(production);
   if (!['true', 'false'].includes(serveFrontend)) throw new Error('SERVE_FRONTEND must be true or false.');
 
-  const workspaceUrl = URL.parse(env.WORKSPACE_URL || (production ? '' : 'http://127.0.0.1:5174/'));
+  const publicOrigin = env.WORKSPACE_URL?.trim() || env.RENDER_EXTERNAL_URL?.trim();
+  const workspaceUrl = URL.parse(publicOrigin || (production ? '' : 'http://127.0.0.1:5174/'));
   if (!workspaceUrl || !['http:', 'https:'].includes(workspaceUrl.protocol) || (production && workspaceUrl.protocol !== 'https:')
     || workspaceUrl.pathname !== '/' || workspaceUrl.username || workspaceUrl.password || workspaceUrl.search || workspaceUrl.hash) {
-    throw new Error(`WORKSPACE_URL must be the public ${production ? 'HTTPS' : 'HTTP(S)'} origin, without a path or credentials.`);
+    throw new Error(`Set WORKSPACE_URL to the public ${production ? 'HTTPS' : 'HTTP(S)'} origin, without a path, query, fragment, or credentials. On Render, omit WORKSPACE_URL to use RENDER_EXTERNAL_URL.`);
   }
 
   return {

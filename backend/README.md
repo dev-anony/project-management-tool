@@ -1,6 +1,6 @@
 # Laneform API
 
-Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env.example) for local settings. For deployment, use [.env.production.example](.env.production.example) as a template for `.env` or set the variables on your host. Production serves the frontend build by default and requires a public `WORKSPACE_URL` using HTTPS. See the [deployment guide](../README.md#deploy-on-one-https-origin) and [first-admin setup](../README.md#set-up-access).
+Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env.example) for local settings. For deployment, use [.env.production.example](.env.production.example) as a template for `.env` or set the variables on your host. Production serves the frontend build by default and requires an HTTPS origin via `WORKSPACE_URL` or Render's `RENDER_EXTERNAL_URL`. See the [deployment guide](../README.md#deploy-on-one-https-origin) and [first-admin setup](../README.md#set-up-access).
 
 ## Routes
 
