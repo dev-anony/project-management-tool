@@ -42,7 +42,7 @@ export async function startSession(req, res, userId) {
 
 export function browserWrites(req, res, next) {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.get('X-Stride-Request') !== '1') {
-    return res.status(403).json({ message: 'Use the same-origin Stride client to make changes.' });
+    return res.status(403).json({ message: 'Use the same-origin Laneform client to make changes.' });
   }
   return next();
 }

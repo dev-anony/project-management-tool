@@ -8,7 +8,7 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
   })
   if (response.status === 204) return null
   const data = await response.json().catch(() => null)
-  if (!response.ok || !data) throw Object.assign(new Error(data?.message || 'Could not connect to Stride.'), { status: response.status })
+  if (!response.ok || !data) throw Object.assign(new Error(data?.message || 'Could not connect to Laneform.'), { status: response.status })
   return data
 }
 

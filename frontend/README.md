@@ -7,7 +7,7 @@ In this project, for frontend we used vite build tool for using react.js and its
    npm create vite@latest .
 ```
 
-# Stride project workspace
+# Laneform project workspace
 
 Run `npm install` and `npm run dev` from this directory. Start the backend and MongoDB separately. Use [.env.example](.env.example) as the template for `.env` to change the dev server host, port, or API proxy target. For a deployed build, production browser requests use same-origin `/api`, so no frontend API hostname is required. See the [deployment guide](../README.md#deploy-on-one-https-origin).
 

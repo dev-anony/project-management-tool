@@ -15,7 +15,7 @@ function getInvite() {
 
 function AccessPanel({ title, children }) {
   return <main className="access-page"><section className="access-panel">
-    <div className="wordmark"><img src="/stride.svg" width="34" height="34" alt="" />stride<span>.</span></div>
+    <div className="wordmark"><img src="/laneform.svg" width="34" height="34" alt="" />Laneform<span>.</span></div>
     <h1>{title}</h1>{children}
   </section></main>
 }
@@ -23,7 +23,7 @@ function AccessPanel({ title, children }) {
 function SignIn({ invite, onSuccess, onCancel }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  return <AccessPanel title={invite ? 'Set up your account' : 'Sign in to Stride'}>
+  return <AccessPanel title={invite ? 'Set up your account' : 'Sign in to Laneform'}>
     <form className="access-form" onSubmit={async (event) => {
       event.preventDefault()
       const fields = Object.fromEntries(new FormData(event.currentTarget))
@@ -99,7 +99,7 @@ function App() {
   }
 
   if (invite) return <SignIn key={invite} invite={invite} onCancel={clearInvite} onSuccess={() => { clearInvite(); refreshSession() }} />
-  if (session === undefined) return <AccessPanel title="Connecting to Stride"><p className="muted" role="status">Checking your session...</p></AccessPanel>
+  if (session === undefined) return <AccessPanel title="Connecting to Laneform"><p className="muted" role="status">Checking your session...</p></AccessPanel>
   if (!session && error) return <AccessPanel title="Unable to connect"><p role="alert" className="field-error">{error}</p><button className="button secondary" onClick={refreshSession}>Try again</button></AccessPanel>
   if (!session) return <SignIn key="login" onSuccess={refreshSession} />
   if (!session.projects.length && !session.canCreateProjects) return <AccessPanel title="No project access">

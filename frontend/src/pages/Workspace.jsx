@@ -195,7 +195,7 @@ export default function Workspace({ user, project, projects, canCreateProjects, 
       <header className="topbar">
         <div className="brand-block">
           <button type="button" className="icon-button mobile-menu" aria-label="Toggle navigation" aria-expanded={mobileNav} onClick={() => setMobileNav(!mobileNav)}><Menu size={20} /></button>
-          <button type="button" className="wordmark" onClick={() => navigate('Board')} aria-label="Stride home"><img src="/stride.svg" width="32" height="32" alt="" />stride<span>.</span></button>
+          <button type="button" className="wordmark" onClick={() => navigate('Board')} aria-label="Laneform home"><img src="/laneform.svg" width="32" height="32" alt="" />Laneform<span>.</span></button>
         </div>
         <div className="topbar-main">
           <div className="global-search" hidden={isPeople || !projectId}>

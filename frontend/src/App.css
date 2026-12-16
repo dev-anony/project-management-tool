@@ -250,8 +250,8 @@
 }
 
 @media (max-width: 360px) {
-  .wordmark { font-size: 0; }
-  .wordmark span { display: none; }
+  .brand-block .wordmark { font-size: 0; }
+  .brand-block .wordmark span { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

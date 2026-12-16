@@ -1,4 +1,4 @@
-# project-management-tool
+# Laneform
 An open-source trello/JIRA alternative for streamlining the product development and staging the process, built on MERN stack.
 
 ## Tech Stack
@@ -103,7 +103,7 @@ The protected workspace API replaces the old unguarded CRUD and public signup ro
 | --- | --- |
 | `NODE_ENV` | `production` for secure session cookies |
 | `MONGO_URI` | Private connection string for the deployment database |
-| `WORKSPACE_URL` | Public HTTPS origin, e.g. `https://stride.example.com` |
+| `WORKSPACE_URL` | Public HTTPS origin, e.g. `https://laneform.example.com` |
 | `HOST` / `PORT` | Defaults: `0.0.0.0` / `5000`; use the port your host provides |
 | `SERVE_FRONTEND` | Defaults to `true` in production. Set `false` if a separate reverse proxy serves the build and forwards `/api` on the same public domain. |
 | `FRONTEND_DIST` | Defaults to `../frontend/dist` relative to `backend/` |
