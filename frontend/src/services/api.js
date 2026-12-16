@@ -1,7 +1,7 @@
 /**
  * api.js  –  Kanban Board API service
  *
- * Replace BASE_URL with your Express server's base URL.
+ * The API lives under the same origin as the frontend.
  * Replace route paths (e.g. /boards/:id/columns) with your actual routes.
  *
  * Expected MongoDB document shapes:
@@ -12,7 +12,7 @@
  *              dueDate, members, checklist: [{id,text,done}] }
  */
 
-const BASE_URL = "http://localhost:5000/api"; // ← replace with your server URL
+const BASE_URL = "/api";
 
 async function request(method, path, body) {
   const res = await fetch(`${BASE_URL}${path}`, {

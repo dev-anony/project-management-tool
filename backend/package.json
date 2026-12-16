@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "invite-admin": "node scripts/inviteAdmin.js"
   },
   "type": "module",
   "keywords": [],

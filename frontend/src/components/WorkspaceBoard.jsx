@@ -3,10 +3,9 @@ import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, po
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { ArrowDown, ArrowUp, Bookmark, Bug, Check, ChevronLeft, ChevronRight, Equal, Ellipsis, GripVertical, Plus, SquareCheck, UserRound } from 'lucide-react'
-import { issueKey, people } from '../services/workspaceStore.js'
+import { issueKey } from '../services/workspaceStore.js'
 
-function Avatar({ id }) {
-  const person = people.find((item) => item.id === id)
+function Avatar({ person }) {
   return person
     ? <span className={`avatar ${person.tone}`} title={person.name} aria-label={person.name}>{person.initials}</span>
     : <span className="avatar unassigned" title="Unassigned" aria-label="Unassigned"><UserRound size={13} /></span>
@@ -22,15 +21,15 @@ function Priority({ priority }) {
   return <span className={`priority ${priority.toLowerCase()}`} title={`${priority} priority`} aria-label={`${priority} priority`}><Glyph size={16} strokeWidth={2.1} /></span>
 }
 
-function IssueCard({ issue, onOpen, handle }) {
+function IssueCard({ issue, projectKey, person, onOpen, handle }) {
   return (
     <article className="issue-card">
-      <button type="button" className="issue-open" onClick={() => onOpen(issue.id)} aria-label={`${issueKey(issue)}: ${issue.title}`}>
+      <button type="button" className="issue-open" onClick={() => onOpen(issue.id)} aria-label={`${issueKey(issue, projectKey)}: ${issue.title}`}>
         <span className="issue-title">{issue.title}</span>
         {issue.label && <span className="issue-label">{issue.label}</span>}
         <span className="issue-meta">
-          <span className="issue-identity"><IssueType type={issue.type} />{issueKey(issue)}</span>
-          <span className="issue-people"><Priority priority={issue.priority} /><Avatar id={issue.assignee} /></span>
+          <span className="issue-identity"><IssueType type={issue.type} />{issueKey(issue, projectKey)}</span>
+          <span className="issue-people"><Priority priority={issue.priority} /><Avatar person={person} /></span>
         </span>
       </button>
       {handle}
@@ -38,7 +37,7 @@ function IssueCard({ issue, onOpen, handle }) {
   )
 }
 
-function SortableIssue({ issue, onOpen, locked }) {
+function SortableIssue({ issue, projectKey, person, onOpen, locked }) {
   const { setNodeRef, setActivatorNodeRef, transform, transition, isDragging, attributes, listeners } = useSortable({
     id: issue.id,
     data: { kind: 'issue', columnId: issue.columnId },
@@ -46,8 +45,8 @@ function SortableIssue({ issue, onOpen, locked }) {
   })
   return (
     <div ref={setNodeRef} className={`draggable-issue${isDragging ? ' sorting-issue' : ''}`} style={{ transform: CSS.Transform.toString(transform), transition }} onMouseDown={listeners?.onMouseDown} onTouchStart={listeners?.onTouchStart}>
-      <IssueCard issue={issue} onOpen={onOpen} handle={!locked && (
-        <button ref={setActivatorNodeRef} type="button" className="issue-grip" title="Drag to move issue" {...attributes} {...listeners} aria-label={`Move ${issueKey(issue)}`}>
+      <IssueCard issue={issue} projectKey={projectKey} person={person} onOpen={onOpen} handle={!locked && (
+        <button ref={setActivatorNodeRef} type="button" className="issue-grip" title="Drag to move issue" {...attributes} {...listeners} aria-label={`Move ${issueKey(issue, projectKey)}`}>
           <GripVertical size={15} />
         </button>
       )} />
@@ -55,8 +54,8 @@ function SortableIssue({ issue, onOpen, locked }) {
   )
 }
 
-function BoardColumn({ column, issues, allIssues, menu, setMenu, onColumnAction, onOpen, onCreate, position, last, activeKind, locked }) {
-  const { setNodeRef, setActivatorNodeRef, isOver, isDragging, transform, transition, attributes, listeners } = useSortable({ id: column.id, data: { kind: 'column', columnId: column.id }, disabled: locked })
+function BoardColumn({ column, issues, allIssues, projectKey, people, menu, setMenu, onColumnAction, onOpen, onCreate, position, last, activeKind, locked, canManage }) {
+  const { setNodeRef, setActivatorNodeRef, isOver, isDragging, transform, transition, attributes, listeners } = useSortable({ id: column.id, data: { kind: 'column', columnId: column.id }, disabled: { draggable: locked || !canManage, droppable: locked } })
   return (
     <section ref={setNodeRef} className={`board-column${isOver && activeKind === 'issue' ? ' is-over' : ''}${isDragging ? ' sorting-column' : ''}`} style={activeKind === 'column' ? { transform: CSS.Translate.toString(transform), transition } : undefined} aria-label={column.name}>
       <header className="column-header">
@@ -64,9 +63,9 @@ function BoardColumn({ column, issues, allIssues, menu, setMenu, onColumnAction,
           <span className={`status-dot ${column.tone}`} />
           <h3 title={column.name}>{column.name}</h3>
           <span className="column-count">{issues.length}</span>
-          {!locked && <button ref={setActivatorNodeRef} type="button" className="column-grip" title="Drag to move column" {...attributes} {...listeners} aria-label={`Move ${column.name} column`}><GripVertical size={15} /></button>}
+          {!locked && canManage && <button ref={setActivatorNodeRef} type="button" className="column-grip" title="Drag to move column" {...attributes} {...listeners} aria-label={`Move ${column.name} column`}><GripVertical size={15} /></button>}
         </div>
-        <div className="popover-anchor column-options">
+        {canManage && <div className="popover-anchor column-options">
           <button type="button" className="icon-button" disabled={locked} title="Column actions" aria-label={`${column.name} actions`} aria-expanded={menu === column.id} onClick={() => setMenu(menu === column.id ? null : column.id)}><Ellipsis size={18} /></button>
           {menu === column.id && (
             <div className="popover column-popover">
@@ -76,15 +75,15 @@ function BoardColumn({ column, issues, allIssues, menu, setMenu, onColumnAction,
               <button type="button" className="danger-text" title={allIssues.length ? 'Move issues out before deleting' : undefined} disabled={allIssues.length > 0 || (position === 0 && last)} onClick={() => onColumnAction('delete', column.id)}>Delete column</button>
             </div>
           )}
-        </div>
+        </div>}
       </header>
       <div className="column-issues">
         <SortableContext items={issues.map((issue) => issue.id)} strategy={verticalListSortingStrategy}>
-          {issues.map((issue) => <SortableIssue key={issue.id} issue={issue} onOpen={onOpen} locked={locked} />)}
+          {issues.map((issue) => <SortableIssue key={issue.id} issue={issue} projectKey={projectKey} person={people.find((person) => person.id === issue.assignee)} onOpen={onOpen} locked={locked} />)}
         </SortableContext>
         {!issues.length && <div className="empty-column">{allIssues.length ? 'No matching issues' : 'No issues yet'}</div>}
       </div>
-      <button type="button" className="column-create" disabled={locked} onClick={() => onCreate(column.id)}><Plus size={16} /> Create issue</button>
+      {onCreate && <button type="button" className="column-create" disabled={locked} onClick={() => onCreate(column.id)}><Plus size={16} /> Create issue</button>}
     </section>
   )
 }
@@ -121,7 +120,7 @@ function boardKeyboardCoordinates(event, args) {
   })
 }
 
-export default function WorkspaceBoard({ columns, issues, allIssues, locked, onOpen, onCreate, onMove, onReorderColumn, onColumnAction, onAdd, menu, setMenu }) {
+export default function WorkspaceBoard({ columns, issues, allIssues, projectKey, people, locked, canManage, onOpen, onCreate, onMove, onReorderColumn, onColumnAction, onAdd, menu, setMenu }) {
   const [drag, setDrag] = useState(null)
   const [isPanning, setIsPanning] = useState(false)
   const pan = useRef(null)
@@ -172,31 +171,32 @@ export default function WorkspaceBoard({ columns, issues, allIssues, locked, onO
 
   return (
     <DndContext sensors={sensors} collisionDetection={collisions} onDragStart={({ active }) => { setDrag({ id: active.id, kind: active.data.current?.kind }); setMenu(null) }} onDragEnd={finishDrop} onDragCancel={() => setDrag(null)}>
-      <div className={`board-scroll${isPanning ? ' is-panning' : ''}${locked ? ' board-locked' : ''}`} onPointerDown={startPan} onPointerMove={movePan} onLostPointerCapture={stopPan}>
+      <div className={`board-scroll${isPanning ? ' is-panning' : ''}${locked ? ' board-locked' : ''}${canManage ? '' : ' board-no-column-drag'}`} onPointerDown={startPan} onPointerMove={movePan} onLostPointerCapture={stopPan}>
         <div className="board-track">
           <SortableContext items={columns.map((column) => column.id)} strategy={horizontalListSortingStrategy}>
-            {columns.map((column, index) => <BoardColumn key={column.id} column={column} issues={issues.filter((issue) => issue.columnId === column.id)} allIssues={allIssues.filter((issue) => issue.columnId === column.id)} position={index} last={index === columns.length - 1} activeKind={drag?.kind} locked={locked} menu={menu} setMenu={setMenu} onColumnAction={onColumnAction} onOpen={onOpen} onCreate={onCreate} />)}
+            {columns.map((column, index) => <BoardColumn key={column.id} column={column} issues={issues.filter((issue) => issue.columnId === column.id)} allIssues={allIssues.filter((issue) => issue.columnId === column.id)} projectKey={projectKey} people={people} position={index} last={index === columns.length - 1} activeKind={drag?.kind} locked={locked} canManage={canManage} menu={menu} setMenu={setMenu} onColumnAction={onColumnAction} onOpen={onOpen} onCreate={onCreate} />)}
           </SortableContext>
-          <button type="button" className="add-column" disabled={locked} onClick={onAdd} aria-label="Add column" title="Add column"><Plus size={19} /></button>
+          {canManage && <button type="button" className="add-column" disabled={locked} onClick={onAdd} aria-label="Add column" title="Add column"><Plus size={19} /></button>}
         </div>
       </div>
-      <DragOverlay dropAnimation={null}>{activeIssue && <div className="card-preview"><IssueCard issue={activeIssue} onOpen={() => {}} /></div>}</DragOverlay>
+      <DragOverlay dropAnimation={null}>{activeIssue && <div className="card-preview"><IssueCard issue={activeIssue} projectKey={projectKey} person={people.find((person) => person.id === activeIssue.assignee)} onOpen={() => {}} /></div>}</DragOverlay>
     </DndContext>
   )
 }
 
-export function IssueList({ issues, columns, onOpen }) {
+export function IssueList({ issues, columns, projectKey, people, onOpen }) {
   return issues.length ? (
     <div className="list-scroll">
       <table className="issue-table">
         <thead><tr><th scope="col">Issue</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Assignee</th></tr></thead>
         <tbody>{issues.map((issue) => {
           const column = columns.find((item) => item.id === issue.columnId)
+          const person = people.find((item) => item.id === issue.assignee)
           return <tr key={issue.id}>
-            <td><button type="button" className="table-issue" onClick={() => onOpen(issue.id)}><IssueType type={issue.type} /><span className="table-key">{issueKey(issue)}</span><strong>{issue.title}</strong></button></td>
+            <td><button type="button" className="table-issue" onClick={() => onOpen(issue.id)}><IssueType type={issue.type} /><span className="table-key">{issueKey(issue, projectKey)}</span><strong>{issue.title}</strong></button></td>
             <td><span className="table-status"><span className={`status-dot ${column?.tone}`} />{column?.name}</span></td>
             <td><span className="table-priority"><Priority priority={issue.priority} />{issue.priority}</span></td>
-            <td><span className="table-person"><Avatar id={issue.assignee} />{people.find((person) => person.id === issue.assignee)?.name || 'Unassigned'}</span></td>
+            <td><span className="table-person"><Avatar person={person} />{person?.name || 'Unassigned'}</span></td>
           </tr>
         })}</tbody>
       </table>
@@ -204,7 +204,7 @@ export function IssueList({ issues, columns, onOpen }) {
   ) : <div className="empty-view"><SquareCheck size={24} /><h3>No matching issues</h3></div>
 }
 
-export function WorkspaceSummary({ issues, columns, onOpen }) {
+export function WorkspaceSummary({ issues, columns, projectKey, onOpen }) {
   const done = issues.filter((issue) => columns.some((column) => column.id === issue.columnId && column.tone === 'green')).length
   return (
     <div className="summary-grid">
@@ -218,7 +218,7 @@ export function WorkspaceSummary({ issues, columns, onOpen }) {
       </section>
       <section className="summary-section">
         <div className="summary-heading"><h3>Latest issues</h3></div>
-        <ul className="summary-issues">{[...issues].sort((a, b) => b.number - a.number).slice(0, 5).map((issue) => <li key={issue.id}><button type="button" onClick={() => onOpen(issue.id)}><IssueType type={issue.type} /><span>{issueKey(issue)}</span><strong>{issue.title}</strong></button></li>)}</ul>
+        <ul className="summary-issues">{[...issues].sort((a, b) => b.number - a.number).slice(0, 5).map((issue) => <li key={issue.id}><button type="button" onClick={() => onOpen(issue.id)}><IssueType type={issue.type} /><span>{issueKey(issue, projectKey)}</span><strong>{issue.title}</strong></button></li>)}</ul>
         {!issues.length && <p className="muted">No issues yet.</p>}
       </section>
     </div>

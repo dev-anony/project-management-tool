@@ -1,22 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { arrayMove } from '@dnd-kit/sortable'
-import { ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Command, Ellipsis, Kanban, LayoutGrid, List, Menu, Plus, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react'
+import { ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Command, Ellipsis, Kanban, LayoutGrid, List, LogOut, Menu, Plus, Search, SlidersHorizontal, Sparkles, Users, X } from 'lucide-react'
 import WorkspaceBoard, { IssueList, WorkspaceSummary } from '../components/WorkspaceBoard.jsx'
-import { IssueDialog, NameDialog } from '../components/WorkspaceDialogs.jsx'
-import { fetchWorkspace, issueKey, loadWorkspace, moveIssue, people, priorities, putWorkspace, saveWorkspace, types } from '../services/workspaceStore.js'
+import { CreateProjectDialog, IssueDialog, NameDialog } from '../components/WorkspaceDialogs.jsx'
+import ProjectPeople from '../components/ProjectPeople.jsx'
+import { fetchWorkspace, issueKey, moveIssue, priorities, putWorkspace, types } from '../services/workspaceStore.js'
+import { presentPerson, roleLabels } from '../services/projectApi.js'
 
 const tabs = [
   { name: 'Board', Icon: Kanban },
   { name: 'List', Icon: List },
   { name: 'Summary', Icon: ChartNoAxesColumnIncreasing },
+  { name: 'People', Icon: Users },
 ]
 
 function ProjectMark() {
   return <span className="project-mark" aria-hidden="true"><LayoutGrid size={19} strokeWidth={2.1} /></span>
 }
 
-export default function Workspace() {
-  const [workspace, setWorkspace] = useState(loadWorkspace)
+const emptyColumns = []
+const emptyIssues = []
+
+export default function Workspace({ user, project, projects, canCreateProjects, onProjectSelect, onProjectCreated, onProjectChanged, onAccessChanged, onSignOut, signingOut, sessionError }) {
+  const [workspace, setWorkspace] = useState(null)
+  const [people, setPeople] = useState([])
   const [connection, setConnection] = useState({ state: 'loading', message: '' })
   const [reloadKey, setReloadKey] = useState(0)
   const revision = useRef(null)
@@ -28,36 +35,46 @@ export default function Workspace() {
   const [dialog, setDialog] = useState(null)
   const [mobileNav, setMobileNav] = useState(false)
   const searchRef = useRef(null)
-  const { name, columns, issues } = workspace
+  const { id: projectId, key: projectKey, role } = project ?? {}
+  const name = workspace?.name ?? project?.name ?? 'Projects'
+  const columns = workspace?.columns ?? emptyColumns
+  const issues = workspace?.issues ?? emptyIssues
   const busy = connection.state === 'saving'
-  const locked = busy || connection.state === 'loading' || connection.state === 'offline' || connection.state === 'conflict'
+  const canManage = role === 'admin'
+  const locked = role === 'viewer' || signingOut || busy || connection.state === 'loading' || connection.state === 'offline' || connection.state === 'conflict'
   const filterCount = Object.values(filters).filter(Boolean).length
   const term = query.trim().toLowerCase()
   const isPersonal = view === 'For you'
+  const isPeople = view === 'People' && canManage
   const visibleIssues = issues.filter((issue) => {
-    const matchesSearch = !term || [issueKey(issue), issue.title, issue.label, issue.description, people.find((person) => person.id === issue.assignee)?.name].some((text) => text?.toLowerCase().includes(term))
-    return matchesSearch && (!filters.type || filters.type === issue.type) && (!filters.priority || filters.priority === issue.priority) && (!filters.assignee || filters.assignee === (issue.assignee || 'unassigned')) && (!isPersonal || issue.assignee === 'maya')
+    const matchesSearch = !term || [issueKey(issue, projectKey), issue.title, issue.label, issue.description, people.find((person) => person.id === issue.assignee)?.name].some((text) => text?.toLowerCase().includes(term))
+    return matchesSearch && (!filters.type || filters.type === issue.type) && (!filters.priority || filters.priority === issue.priority) && (!filters.assignee || filters.assignee === (issue.assignee || 'unassigned')) && (!isPersonal || issue.assignee === user.id)
   })
 
   useEffect(() => {
+    if (!projectId) return
     const controller = new AbortController()
-    fetchWorkspace(controller.signal).then((snapshot) => {
+    fetchWorkspace(projectId, controller.signal).then((snapshot) => {
       if (controller.signal.aborted) return
       revision.current = snapshot.revision
       setWorkspace(snapshot.workspace)
-      saveWorkspace(snapshot.workspace)
+      setPeople(snapshot.people.map(presentPerson))
+      onProjectChanged(projectId, snapshot.workspace.name, snapshot.role)
+      if (snapshot.role !== 'admin') setView((current) => current === 'People' ? 'Board' : current)
       setConnection({ state: 'connected', message: '' })
-    }).catch(() => {
-      if (!controller.signal.aborted) setConnection({ state: 'offline', message: 'Could not load the server board. Showing a read-only copy.' })
+    }).catch((error) => {
+      if (controller.signal.aborted) return
+      if ([401, 403].includes(error.status)) onAccessChanged()
+      else setConnection({ state: 'offline', message: 'Could not load the server board.' })
     })
     return () => controller.abort()
-  }, [reloadKey])
+  }, [projectId, reloadKey, onProjectChanged, onAccessChanged])
 
   useEffect(() => {
     function shortcuts(event) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
         event.preventDefault()
-        searchRef.current?.focus()
+        if (searchRef.current && !searchRef.current.closest('[hidden]')) searchRef.current.focus()
       }
       if (event.key === 'Escape') {
         setMenu(null)
@@ -88,17 +105,18 @@ export default function Workspace() {
     saving.current = true
     setConnection({ state: 'saving', message: '' })
     try {
-      const snapshot = await putWorkspace(next, revision.current)
+      const snapshot = await putWorkspace(projectId, next, revision.current)
       revision.current = snapshot.revision
       setWorkspace(snapshot.workspace)
-      saveWorkspace(snapshot.workspace)
+      if (snapshot.workspace.name !== name) onProjectChanged(projectId, snapshot.workspace.name, role)
       setConnection({ state: 'connected', message: '' })
       return ''
     } catch (error) {
-      const conflict = error.status === 409
-      if (conflict) revision.current = null
+      if (error.status === 401) onAccessChanged()
+      const needsRefresh = [403, 409].includes(error.status)
+      if (needsRefresh) revision.current = null
       const message = error.status ? error.message : 'Could not save to the server. Try again.'
-      setConnection({ state: conflict ? 'conflict' : 'error', message })
+      setConnection({ state: needsRefresh ? 'conflict' : 'error', message })
       return message
     } finally {
       saving.current = false
@@ -180,17 +198,17 @@ export default function Workspace() {
           <button type="button" className="wordmark" onClick={() => navigate('Board')} aria-label="Stride home"><img src="/stride.svg" width="32" height="32" alt="" />stride<span>.</span></button>
         </div>
         <div className="topbar-main">
-          <div className="global-search">
+          <div className="global-search" hidden={isPeople || !projectId}>
             <Search size={17} aria-hidden="true" />
             <input ref={searchRef} type="search" aria-label="Search issues" placeholder="Search issues..." value={query} onChange={(event) => setQuery(event.target.value)} />
             {query ? <button type="button" className="icon-button search-clear" aria-label="Clear search" onClick={() => { setQuery(''); searchRef.current?.focus() }}><X size={14} /></button> : <span className="search-shortcut" aria-hidden="true"><Command size={12} /> K</span>}
           </div>
           <div className="topbar-actions">
-            <button type="button" className="button primary top-create" disabled={locked} onClick={() => createIssue()} aria-label="Create issue"><Plus size={17} /><span>Create</span></button>
+            {projectId && role !== 'viewer' && <button type="button" className="button primary top-create" disabled={locked} onClick={() => createIssue()} aria-label="Create issue"><Plus size={17} /><span>Create</span></button>}
             <span className="top-divider" />
             <div className="popover-anchor">
-              <button type="button" className="avatar profile lavender" title="Maya Chen" aria-label="Account: Maya Chen" aria-expanded={menu === 'profile'} onClick={() => setMenu(menu === 'profile' ? null : 'profile')}>MC</button>
-              {menu === 'profile' && <div className="popover profile-popover"><div><strong>Maya Chen</strong><span>Demo profile</span></div><button type="button" onClick={() => navigate('For you')}><Sparkles size={16} /> My issues</button></div>}
+              <button type="button" className={`avatar profile ${user.tone}`} title={user.name} aria-label={`Account: ${user.name}`} aria-expanded={menu === 'profile'} onClick={() => setMenu(menu === 'profile' ? null : 'profile')}>{user.initials}</button>
+              {menu === 'profile' && <div className="popover profile-popover"><div><strong>{user.name}</strong><span>{roleLabels[role] ?? 'Workspace admin'}</span></div>{projectId && <button type="button" onClick={() => navigate('For you')}><Sparkles size={16} /> My issues</button>}<button type="button" disabled={busy || signingOut} onClick={onSignOut}><LogOut size={16} /> Sign out</button></div>}
             </div>
           </div>
         </div>
@@ -200,32 +218,36 @@ export default function Workspace() {
       <aside className={`sidebar${mobileNav ? ' sidebar-open' : ''}`} aria-label="Workspace navigation">
         <div className="sidebar-main">
           <div className="sidebar-label">Workspace</div>
-          <button type="button" className={`nav-item${isPersonal ? ' selected' : ''}`} aria-current={isPersonal ? 'page' : undefined} onClick={() => navigate('For you')}><Sparkles size={17} /> For you</button>
-          <div className="sidebar-label projects-label">Projects</div>
-          <button type="button" className={`nav-item project-nav${!isPersonal ? ' selected' : ''}`} aria-current={!isPersonal ? 'page' : undefined} onClick={() => navigate('Board')}><ProjectMark /><span>{name}</span><ChevronRight className="nav-chevron" size={15} /></button>
+          {projectId && <button type="button" className={`nav-item${isPersonal ? ' selected' : ''}`} aria-current={isPersonal ? 'page' : undefined} onClick={() => navigate('For you')}><Sparkles size={17} /> For you</button>}
+          <div className="sidebar-label projects-label"><span>Projects</span>{canCreateProjects && <button type="button" className="icon-button" aria-label="Create project" title="Create project" disabled={busy || signingOut} onClick={() => { setMobileNav(false); openDialog({ type: 'createProject' }) }}><Plus size={16} /></button>}</div>
+          {projects.map((entry) => {
+            const selected = entry.id === projectId && !isPersonal
+            return <button type="button" key={entry.id} title={`${entry.name} (${entry.key})`} className={`nav-item project-nav${selected ? ' selected' : ''}`} aria-current={selected ? 'page' : undefined} disabled={busy || signingOut} onClick={() => { if (entry.id === projectId) navigate('Board'); else onProjectSelect(entry.id) }}><ProjectMark /><span>{entry.name}</span>{selected && <ChevronRight className="nav-chevron" size={15} />}</button>
+          })}
         </div>
-        <div className="sidebar-footer"><div className="local-mark" aria-hidden="true"><LayoutGrid size={15} /></div><div><strong>Studio workspace</strong><span>{connection.state === 'saving' ? 'Saving...' : connection.state === 'loading' ? 'Connecting...' : connection.state === 'connected' ? 'Server connected' : 'Not synced'}</span></div></div>
+        <div className="sidebar-footer"><div className="local-mark" aria-hidden="true"><LayoutGrid size={15} /></div><div><strong>Studio workspace</strong><span>{!projectId ? 'No projects' : connection.state === 'saving' ? 'Saving...' : connection.state === 'loading' ? 'Connecting...' : connection.state === 'connected' ? 'Server connected' : 'Not synced'}</span></div></div>
       </aside>
 
       <main className="workspace-main">
         <div className="workspace-header">
-          <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={13} />{isPersonal ? <span>For you</span> : <><span>Projects</span><ChevronRight size={13} /><span>{name}</span></>}</div>
+          <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={13} />{isPersonal ? <span>For you</span> : <><span>Projects</span>{projectId && <><ChevronRight size={13} /><span>{name}</span></>}</>}</div>
           <div className="project-heading">
             {isPersonal ? <span className="project-mark"><Sparkles size={22} /></span> : <ProjectMark />}
-            <div className="project-heading-text"><h1>{isPersonal ? 'For you' : name}</h1><p>{isPersonal ? 'Maya Chen' : 'Software project'}</p></div>
-            {!isPersonal && <div className="popover-anchor project-options">
+            <div className="project-heading-text"><h1>{isPersonal ? 'For you' : name}</h1>{projectId && <p>{isPersonal ? `${user.name} · ${name}` : `Software project · ${projectKey}`}</p>}</div>
+            {!isPersonal && canManage && <div className="popover-anchor project-options">
               <button type="button" className="icon-button outlined" disabled={locked} aria-label="Project actions" title="Project actions" aria-expanded={menu === 'project'} onClick={() => setMenu(menu === 'project' ? null : 'project')}><Ellipsis size={20} /></button>
               {menu === 'project' && <div className="popover"><button type="button" onClick={() => openDialog({ type: 'renameProject' })}>Rename project</button></div>}
             </div>}
           </div>
         </div>
-        {!isPersonal && <nav className="project-tabs" aria-label="Project views">{tabs.map((tab) => <button type="button" key={tab.name} className={view === tab.name ? 'tab active' : 'tab'} aria-current={view === tab.name ? 'page' : undefined} onClick={() => navigate(tab.name)}><tab.Icon size={17} />{tab.name}</button>)}</nav>}
+        {projectId && !isPersonal && <nav className="project-tabs" aria-label="Project views">{tabs.filter(({ name }) => name !== 'People' || canManage).map((tab) => <button type="button" key={tab.name} className={view === tab.name ? 'tab active' : 'tab'} aria-current={view === tab.name ? 'page' : undefined} onClick={() => navigate(tab.name)}><tab.Icon size={17} />{tab.name}</button>)}</nav>}
 
-        <div className="view-content">
+        {sessionError && <div className="storage-warning" role="alert">{sessionError}</div>}
+        {!projectId ? <div className="empty-view"><LayoutGrid size={24} /><h2>No projects yet</h2><button type="button" className="button primary" onClick={() => openDialog({ type: 'createProject' })}><Plus size={16} /> Create project</button></div> : isPeople ? <ProjectPeople projectId={projectId} userId={user.id} onChange={refresh} onAccessChanged={onAccessChanged} /> : <div className="view-content">
           <div className="view-toolbar">
             <div className="view-heading"><h2>{isPersonal ? 'Assigned to me' : view === 'Board' ? 'Project board' : view === 'List' ? 'All issues' : 'Project summary'}</h2><span className="view-count">{visibleIssues.length} {visibleIssues.length === 1 ? 'issue' : 'issues'}</span></div>
             <div className="toolbar-actions">
-              <div className="team-avatars" aria-label="Project team">{people.map((person) => <button key={person.id} type="button" className={`avatar ${person.tone}`} title={`Filter by ${person.name}`} aria-label={`Filter by ${person.name}`} aria-pressed={filters.assignee === person.id} onClick={() => setFilters({ ...filters, assignee: filters.assignee === person.id ? '' : person.id })} disabled={isPersonal && person.id !== 'maya'}>{person.initials}</button>)}</div>
+              <div className="team-avatars" aria-label="Project team">{people.slice(0, 5).map((person) => <button key={person.id} type="button" className={`avatar ${person.tone}`} title={`Filter by ${person.name}`} aria-label={`Filter by ${person.name}`} aria-pressed={filters.assignee === person.id} onClick={() => setFilters({ ...filters, assignee: filters.assignee === person.id ? '' : person.id })} disabled={isPersonal && person.id !== user.id}>{person.initials}</button>)}</div>
               <div className="popover-anchor">
                 <button type="button" className={`button secondary filter-button${filterCount ? ' filtering' : ''}`} aria-expanded={menu === 'filters'} onClick={() => setMenu(menu === 'filters' ? null : 'filters')}><SlidersHorizontal size={16} /> Filter{filterCount ? <span className="filter-count">{filterCount}</span> : <ChevronDown size={13} />}</button>
                 {menu === 'filters' && <div className="popover filter-popover">
@@ -239,10 +261,11 @@ export default function Workspace() {
             </div>
           </div>
           {connection.message && <div className="storage-warning" role="status">{connection.message} {['offline', 'conflict'].includes(connection.state) && <button type="button" className="text-button" onClick={refresh}>Reload server board</button>}</div>}
-          {view === 'Board' ? <WorkspaceBoard columns={columns} issues={visibleIssues} allIssues={issues} locked={locked} onOpen={openIssue} onCreate={createIssue} onMove={(id, columnId, beforeId) => commit({ ...workspace, issues: moveIssue(issues, id, columnId, beforeId) })} onReorderColumn={reorderColumn} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Summary' ? <WorkspaceSummary columns={columns} issues={visibleIssues} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} onOpen={openIssue} />}
-        </div>
+          {workspace && (view === 'Board' ? <WorkspaceBoard columns={columns} issues={visibleIssues} allIssues={issues} projectKey={projectKey} people={people} canManage={canManage} locked={locked} onOpen={openIssue} onCreate={role === 'viewer' ? undefined : createIssue} onMove={(id, columnId, beforeId) => commit({ ...workspace, issues: moveIssue(issues, id, columnId, beforeId) })} onReorderColumn={reorderColumn} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Summary' ? <WorkspaceSummary columns={columns} issues={visibleIssues} projectKey={projectKey} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} projectKey={projectKey} people={people} onOpen={openIssue} />)}
+        </div>}
       </main>
-      {dialog?.type === 'issue' && <IssueDialog issue={issues.find((issue) => issue.id === dialog.id)} columnId={dialog.columnId} columns={columns} busy={busy} locked={locked} onClose={closeDialog} onSave={saveIssue} onDelete={(id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) })} />}
+      {dialog?.type === 'createProject' && <CreateProjectDialog onClose={closeDialog} onCreated={onProjectCreated} onAccessChanged={onAccessChanged} />}
+      {dialog?.type === 'issue' && <IssueDialog issue={issues.find((issue) => issue.id === dialog.id)} projectKey={projectKey} columnId={dialog.columnId} columns={columns} people={people} busy={busy} locked={locked} onClose={closeDialog} onSave={saveIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
       {(dialog?.type === 'addColumn' || dialog?.type === 'renameColumn') && <NameDialog title={dialog.id ? 'Rename column' : 'Add column'} label="Column name" value={columns.find((column) => column.id === dialog.id)?.name} busy={busy} locked={locked} onClose={closeDialog} onSave={saveColumn} />}
       {dialog?.type === 'renameProject' && <NameDialog title="Rename project" label="Project name" value={name} busy={busy} locked={locked} onClose={closeDialog} onSave={(value) => saveAndClose({ ...workspace, name: value })} />}
     </div>

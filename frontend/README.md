@@ -9,9 +9,9 @@ In this project, for frontend we used vite build tool for using react.js and its
 
 # Stride project workspace
 
-Run `npm install` and `npm run dev` from this directory. Start the backend and MongoDB separately. Vite forwards `/api` to `http://127.0.0.1:5000`; set `WORKSPACE_API_TARGET` in the shell before starting Vite to use a different local API address. For a deployed build, serve `/api` and the frontend on the same origin.
+Run `npm install` and `npm run dev` from this directory. Start the backend and MongoDB separately. Use [.env.example](.env.example) as the template for `.env` to change the dev server host, port, or API proxy target. For a deployed build, production browser requests use same-origin `/api`, so no frontend API hostname is required. See the [deployment guide](../README.md#deploy-on-one-https-origin).
 
-On first connection, the server saves the current browser board (or the sample board if there is no browser copy). After that, MongoDB is the source of truth. If the backend is offline, the browser copy is read-only. The API currently serves a single local board; the demo profile is not a login.
+The board requires a signed-in project member. See the [root README](../README.md#set-up-access) for first-admin setup and role details. MongoDB is the source of truth; project data is not cached in browser storage.
 
 ## React + Vite
 

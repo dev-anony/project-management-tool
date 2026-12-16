@@ -19,7 +19,7 @@ const issueSchema = new Schema({
   description: { type: String, default: '', maxlength: 3000 },
   type: { type: String, required: true, enum: ['Story', 'Task', 'Bug'] },
   priority: { type: String, required: true, enum: ['High', 'Medium', 'Low'] },
-  assignee: { type: String, default: '', enum: ['', 'maya', 'jordan', 'sara', 'alex'] },
+  assignee: { type: String, default: '', match: /^(?:[a-f0-9]{24}|maya|jordan|sara|alex)?$/ },
   label: { type: String, default: '', trim: true, maxlength: 30 },
   dueDate: { type: String, default: '', validate: (value) => {
     if (value === '') return true;
@@ -49,10 +49,28 @@ boardSchema.path('issues').validate(function (issues) {
     && new Set(issues.map((issue) => issue.number)).size === issues.length;
 }, 'Issues must have unique IDs and numbers, and belong to an existing column.');
 
+export const projectRoles = ['admin', 'member', 'viewer'];
+export const primaryProjectId = 'studio';
+export const projectKeyPattern = /^[A-Z][A-Z0-9]{1,7}$/;
+
 const workspaceSchema = new Schema({
   _id: String,
+  key: { type: String, match: projectKeyPattern, unique: true, sparse: true },
   revision: positiveInteger,
   workspace: { type: boardSchema, required: true },
+  members: [{ _id: false, userId: { type: Schema.Types.ObjectId, required: true }, role: { type: String, enum: projectRoles, required: true } }],
+  workspaceAdmins: { type: [Schema.Types.ObjectId], default: undefined },
+  invites: [{
+    _id: false,
+    userId: { type: Schema.Types.ObjectId, required: true },
+    email: { type: String, required: true },
+    role: { type: String, enum: projectRoles, required: true },
+    digest: { type: String, required: true },
+    expiresAt: { type: Date, required: true },
+  }],
 }, { timestamps: true });
+
+workspaceSchema.index({ 'members.userId': 1 });
+workspaceSchema.index({ 'invites.digest': 1 }, { sparse: true });
 
 export default mongoose.model('Workspace', workspaceSchema);
