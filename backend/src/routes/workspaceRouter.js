@@ -34,7 +34,7 @@ router.use('/people', peopleRouter);
 
 router.get('/', async (req, res) => {
   try {
-    const project = await Workspace.findById(req.projectId).select('-invites -workspaceAdmins').lean();
+    const project = await Workspace.findById(req.projectId).select('workspace revision members').lean();
     const access = member(project, req);
     if (!access) return forbidden(res);
     const people = (await projectPeople(project)).map(({ id, name }) => ({ id, name }));
@@ -51,7 +51,7 @@ router.put('/', async (req, res) => {
   }
 
   try {
-    const project = await Workspace.findById(req.projectId).select('-invites -workspaceAdmins').lean();
+    const project = await Workspace.findById(req.projectId).select('workspace revision members').lean();
     const access = member(project, req);
     if (!access || access.role === 'viewer') return forbidden(res);
     if (project.revision !== revision) return conflict(res);
@@ -70,7 +70,7 @@ router.put('/', async (req, res) => {
     // Bind authorization and the expected revision to the actual write.
     const saved = await Workspace.findOneAndUpdate({ _id: req.projectId, revision, members: { $elemMatch: access } }, {
       $set: { revision: candidate.revision, workspace: next },
-    }, { returnDocument: 'after' }).select('-invites -workspaceAdmins').lean();
+    }, { returnDocument: 'after' }).select('workspace revision').lean();
 
     if (saved) return res.json(snapshot(saved));
   } catch (error) {

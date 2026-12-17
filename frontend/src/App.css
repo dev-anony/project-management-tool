@@ -279,9 +279,8 @@
 .person-row select { min-width: 92px; }
 .pending-people { margin-top: 22px; }
 .pending-people h3 { font-size: 14px; font-weight: 700; margin-bottom: 9px; }
-.invite-result { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; margin-bottom: 13px; padding: 9px; border: 1px solid #d9e6fc; border-radius: 6px; background: #f5f8ff; font-size: 13px; overflow-wrap: anywhere; }
-.invite-result p { color: var(--muted); font-size: 12px; }
-.invite-result input { min-width: 100px; flex: 1; border: 1px solid var(--line); background: white; border-radius: 4px; padding: 5px 7px; }
+.people-status { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 13px; padding: 9px; border: 1px solid #d9e6fc; border-radius: 6px; background: #f5f8ff; font-size: 13px; overflow-wrap: anywhere; }
+.people-status p { color: var(--muted); font-size: 12px; }
 .board-no-column-drag .column-drag-surface { cursor: default; }
 
 @media (max-width: 520px) {

@@ -11,7 +11,7 @@ In this project, for frontend we used vite build tool for using react.js and its
 
 Run `npm install` and `npm run dev` from this directory. Start the backend and MongoDB separately. Use [.env.example](.env.example) as the template for `.env` to change the dev server host, port, or API proxy target. For a deployed build, production browser requests use same-origin `/api`, so no frontend API hostname is required. See the [deployment guide](../README.md#deploy-on-one-https-origin).
 
-The board requires a signed-in project member. See the [root README](../README.md#set-up-access) for first-admin setup and role details. MongoDB is the source of truth; project data is not cached in browser storage.
+Users can create accounts from the sign-in page and start their own projects. Viewing an existing board requires membership. See the [root README](../README.md#set-up-access) for signup email configuration and role details. MongoDB is the source of truth; project data is not cached in browser storage.
 
 ## React + Vite
 

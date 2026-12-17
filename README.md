@@ -11,7 +11,7 @@ An open-source trello/JIRA alternative for streamlining the product development 
 
 
 ## Tech Features
-- Invite-only sign-in with workspace and project roles
+- Self-service account signup and project roles
 - Kanban board, issue list, summary, and For you
 - MongoDB persistence for issues, columns, and project membership
 
@@ -66,15 +66,11 @@ Open the URL Vite prints (default `http://127.0.0.1:5174`). Vite reads `WORKSPAC
 
 ### Set Up Access
 
-From `backend`, create the first admin setup link. Use your own email address:
+On the sign-in page, select **Create an account**, enter your email, and open the setup link sent to your inbox. Set your name and password on that page. The link expires after 30 minutes. A new account starts without access to any existing projects.
 
-```bash
-npm run invite-admin -- you@example.com
-```
+Enable email signup on the backend with `MAILTRAP_TOKEN` and `SIGNUP_FROM_EMAIL`, using a Mailtrap Email API token and an address on a [verified sending domain](https://docs.mailtrap.io/getting-started). On Render, set both in the web service's Environment settings. `WORKSPACE_URL` (or `RENDER_EXTERNAL_URL`) determines where the setup link opens. Without email configuration, existing users can still sign in, but new signup is unavailable.
 
-Open the printed link and set your password. If you already have a verified account, the command grants access to that account instead. A setup link is a one-time credential; share it only with its intended recipient. Links expire after 48 hours and are not emailed automatically.
-
-The existing MongoDB board is retained. The People tab adds an existing verified user by email or generates a setup link for a new user. Roles are project-scoped:
+Existing accounts and projects are retained. In **People**, project admins add an existing account by its email and choose a role. If the account does not exist or signup is not complete, ask that person to sign up first. Roles are project-scoped:
 
 | Role | Access |
 | --- | --- |
@@ -82,9 +78,9 @@ The existing MongoDB board is retained. The People tab adds an existing verified
 | Member | Create, edit, move, and assign issues; cannot delete issues or change project settings |
 | Viewer | View the board, issue list, and summary |
 
-Workspace admins can use **Projects > +** to create a project with a unique issue key. The creator becomes that project's admin. Existing admins of the original project keep the ability to create projects on upgrade; granting a project Admin role later does not grant that workspace permission. Each project has its own board and membership, and users only see projects they belong to.
+Anyone signed in can use **Projects > +** to create a project with a unique issue key. The creator becomes that project's admin, even if they are only a Member or Viewer in another project. Each project has its own board and membership, and users only see projects they belong to.
 
-The protected workspace API replaces the old unguarded CRUD and public signup routes; their database records are not deleted. There is no password-reset or automatic email delivery flow yet.
+Old setup links still work until they expire. `npm run invite-admin -- you@example.com` from `backend` remains available to bootstrap the original Product Studio project, not to create an ordinary account. There is no password-reset flow yet.
 
 ### Deploy on One HTTPS Origin
 
@@ -103,7 +99,8 @@ The protected workspace API replaces the old unguarded CRUD and public signup ro
 | --- | --- |
 | `NODE_ENV` | `production` for secure session cookies |
 | `MONGO_URI` | Private connection string for the deployment database |
-| `WORKSPACE_URL` | Public HTTPS origin, e.g. `https://laneform.example.com`. On Render, omit it to use the built-in `RENDER_EXTERNAL_URL`. Set it explicitly for a custom domain or when running `invite-admin` outside Render. |
+| `WORKSPACE_URL` | Public HTTPS origin for setup links, e.g. `https://laneform.example.com`. On Render, omit it to use the built-in `RENDER_EXTERNAL_URL`. |
+| `MAILTRAP_TOKEN` / `SIGNUP_FROM_EMAIL` | Email API credentials and verified sender address required to send account setup links |
 | `HOST` / `PORT` | Defaults: `0.0.0.0` / `5000`; use the port your host provides |
 | `SERVE_FRONTEND` | Defaults to `true` in production. Set `false` if a separate reverse proxy serves the build and forwards `/api` on the same public domain. |
 | `FRONTEND_DIST` | Defaults to `../frontend/dist` relative to `backend/` |

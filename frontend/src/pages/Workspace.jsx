@@ -21,7 +21,7 @@ function ProjectMark() {
 const emptyColumns = []
 const emptyIssues = []
 
-export default function Workspace({ user, project, projects, canCreateProjects, onProjectSelect, onProjectCreated, onProjectChanged, onAccessChanged, onSignOut, signingOut, sessionError }) {
+export default function Workspace({ user, project, projects, onProjectSelect, onProjectCreated, onProjectChanged, onAccessChanged, onSignOut, signingOut, sessionError }) {
   const [workspace, setWorkspace] = useState(null)
   const [people, setPeople] = useState([])
   const [connection, setConnection] = useState({ state: 'loading', message: '' })
@@ -208,7 +208,7 @@ export default function Workspace({ user, project, projects, canCreateProjects, 
             <span className="top-divider" />
             <div className="popover-anchor">
               <button type="button" className={`avatar profile ${user.tone}`} title={user.name} aria-label={`Account: ${user.name}`} aria-expanded={menu === 'profile'} onClick={() => setMenu(menu === 'profile' ? null : 'profile')}>{user.initials}</button>
-              {menu === 'profile' && <div className="popover profile-popover"><div><strong>{user.name}</strong><span>{roleLabels[role] ?? 'Workspace admin'}</span></div>{projectId && <button type="button" onClick={() => navigate('For you')}><Sparkles size={16} /> My issues</button>}<button type="button" disabled={busy || signingOut} onClick={onSignOut}><LogOut size={16} /> Sign out</button></div>}
+              {menu === 'profile' && <div className="popover profile-popover"><div><strong>{user.name}</strong><span>{roleLabels[role] ?? user.email}</span></div>{projectId && <button type="button" onClick={() => navigate('For you')}><Sparkles size={16} /> My issues</button>}<button type="button" disabled={busy || signingOut} onClick={onSignOut}><LogOut size={16} /> Sign out</button></div>}
             </div>
           </div>
         </div>
@@ -219,7 +219,7 @@ export default function Workspace({ user, project, projects, canCreateProjects, 
         <div className="sidebar-main">
           <div className="sidebar-label">Workspace</div>
           {projectId && <button type="button" className={`nav-item${isPersonal ? ' selected' : ''}`} aria-current={isPersonal ? 'page' : undefined} onClick={() => navigate('For you')}><Sparkles size={17} /> For you</button>}
-          <div className="sidebar-label projects-label"><span>Projects</span>{canCreateProjects && <button type="button" className="icon-button" aria-label="Create project" title="Create project" disabled={busy || signingOut} onClick={() => { setMobileNav(false); openDialog({ type: 'createProject' }) }}><Plus size={16} /></button>}</div>
+          <div className="sidebar-label projects-label"><span>Projects</span><button type="button" className="icon-button" aria-label="Create project" title="Create project" disabled={busy || signingOut} onClick={() => { setMobileNav(false); openDialog({ type: 'createProject' }) }}><Plus size={16} /></button></div>
           {projects.map((entry) => {
             const selected = entry.id === projectId && !isPersonal
             return <button type="button" key={entry.id} title={`${entry.name} (${entry.key})`} className={`nav-item project-nav${selected ? ' selected' : ''}`} aria-current={selected ? 'page' : undefined} disabled={busy || signingOut} onClick={() => { if (entry.id === projectId) navigate('Board'); else onProjectSelect(entry.id) }}><ProjectMark /><span>{entry.name}</span>{selected && <ChevronRight className="nav-chevron" size={15} />}</button>

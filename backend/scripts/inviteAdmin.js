@@ -19,13 +19,13 @@ try {
     revision: 1,
     workspace: { name: 'Product Studio', nextIssue: 1, issues: [], columns: defaultColumns },
   } }, { upsert: true, timestamps: false });
-  const guard = { _id: primaryProjectId, 'members.0': { $exists: false }, workspaceAdmins: { $exists: false } };
+  const guard = { _id: primaryProjectId, 'members.0': { $exists: false } };
   const account = await User.findOne({ email }).select('isVerified').lean();
   if (account && !account.isVerified) throw new Error('Use a new email or an existing verified account.');
   const { token, invite } = makeInvite(email, 'admin');
   const result = await Workspace.updateOne(guard, { $set: {
     invites: account ? [] : [invite],
-    ...(account ? { members: [{ userId: account._id, role: 'admin' }], workspaceAdmins: [account._id] } : {}),
+    ...(account ? { members: [{ userId: account._id, role: 'admin' }] } : {}),
   } });
   if (!result.matchedCount) throw new Error('This project already has an admin. Use the People tab to grant access.');
   url.hash = account ? '' : `invite=${token}`;

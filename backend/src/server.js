@@ -3,24 +3,26 @@ import { join } from 'node:path';
 import express from "express";
 import cookieParser from 'cookie-parser';
 import { readConfig } from './config/env.js';
+import { configureSignupEmail } from './config/signupEmail.js';
 import connectDB from "./config/db.js";
 import workspaceRouter from './routes/workspaceRouter.js';
 import projectsRouter from './routes/projectsRouter.js';
 import Workspace from './models/Workspace.js';
-import { initializeWorkspaceAdmins } from './utils/projectDirectory.js';
+import User from './models/Users.js';
+import SignupRequest from './models/SignupRequest.js';
 import { browserWrites } from './utils/projectAuth.js';
 
 import authRoutes from "./routes/authRouter.js";
 
 const app = express();
-const { mongoUri, port, host, frontendDist } = readConfig();
+const { mongoUri, port, host, frontendDist, workspaceUrl } = readConfig();
+app.locals.sendSignupEmail = configureSignupEmail(workspaceUrl);
 if (frontendDist && !existsSync(join(frontendDist, 'index.html'))) {
   throw new Error('Frontend build not found. Build frontend/ first, set FRONTEND_DIST, or use SERVE_FRONTEND=false for API-only hosting.');
 }
 
 await connectDB(mongoUri);
-await Workspace.init();
-await initializeWorkspaceAdmins();
+await Promise.all([Workspace.init(), User.init(), SignupRequest.init()]);
 
 app.use('/api', cookieParser(), browserWrites);
 app.use('/api/workspace', workspaceRouter);

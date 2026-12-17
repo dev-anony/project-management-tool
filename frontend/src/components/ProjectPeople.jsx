@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Copy, UserMinus, UserPlus, X } from 'lucide-react'
+import { UserMinus, UserPlus, X } from 'lucide-react'
 import { apiRequest, presentPerson, roleLabels } from '../services/projectApi.js'
 
 function RoleOptions() {
@@ -10,8 +10,7 @@ export default function ProjectPeople({ projectId, userId, onChange, onAccessCha
   const [directory, setDirectory] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [link, setLink] = useState(null)
-  const [copied, setCopied] = useState(false)
+  const [addedEmail, setAddedEmail] = useState('')
   const [confirm, setConfirm] = useState(null)
   const [reload, setReload] = useState(0)
   const peoplePath = `projects/${projectId}/people`
@@ -30,6 +29,7 @@ export default function ProjectPeople({ projectId, userId, onChange, onAccessCha
   async function change(path, method, body) {
     setBusy(true)
     setError('')
+    setAddedEmail('')
     try {
       const data = await apiRequest(`${peoplePath}${path}`, { method, body })
       setReload((value) => value + 1)
@@ -51,21 +51,16 @@ export default function ProjectPeople({ projectId, userId, onChange, onAccessCha
       const result = await change('', 'POST', fields)
       if (!result.ok) return
       form.reset()
-      setCopied(false)
-      const url = new URL(location.pathname, location.origin)
-      url.searchParams.set('project', projectId)
-      if (result.data.token) url.hash = `invite=${result.data.token}`
-      setLink(result.data.token ? { email: fields.email, url: url.href } : { email: fields.email })
+      setAddedEmail(result.data.email)
     }}>
       <label className="field">Email address<input name="email" type="email" maxLength={254} required placeholder="name@example.com" disabled={busy} /></label>
       <label className="field">Role<select name="role" defaultValue="member" disabled={busy}><RoleOptions /></select></label>
       <button className="button primary" type="submit" disabled={busy}><UserPlus size={16} /> Add person</button>
     </form>
     {error && <div role="alert" className="field-error">{error} <button className="text-button" onClick={() => { setError(''); setReload((value) => value + 1) }}>Refresh</button></div>}
-    {link && <div className="invite-result" role="status">
-      <div><strong>{link.url ? 'Account setup link' : 'Project access granted'}</strong><p>{link.email}{link.url ? ' · Expires in 48 hours' : ''}</p></div>
-      {link.url && <><input aria-label="Account setup link" readOnly value={link.url} onFocus={(event) => event.target.select()} /><button type="button" className="button secondary" onClick={async () => { try { await navigator.clipboard.writeText(link.url); setCopied(true) } catch { setError('Select and copy the setup link.') } }}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? 'Copied' : 'Copy link'}</button></>}
-      <button className="icon-button" onClick={() => setLink(null)} type="button" aria-label="Dismiss setup link"><X size={16} /></button>
+    {addedEmail && <div className="people-status" role="status">
+      <div><strong>Project access granted</strong><p>{addedEmail}</p></div>
+      <button className="icon-button" onClick={() => setAddedEmail('')} type="button" aria-label="Dismiss notification"><X size={16} /></button>
     </div>}
     {!directory && !error && <p className="muted" role="status">Loading project people...</p>}
     {directory?.members.map((entry) => {
@@ -80,7 +75,7 @@ export default function ProjectPeople({ projectId, userId, onChange, onAccessCha
     })}
     {directory?.invites.length > 0 && <div className="pending-people"><h3>Pending invitations</h3>{directory.invites.map((invitation) => <div className="person-row" key={invitation.email}>
       <div className="person-details"><div><strong>{invitation.email}</strong><span>{roleLabels[invitation.role]} · Expires {new Date(invitation.expiresAt).toLocaleDateString()}</span></div></div>
-      <button type="button" className="button secondary" disabled={busy} onClick={async () => { if ((await change('/invite', 'DELETE', { email: invitation.email })).ok && link?.email.toLowerCase() === invitation.email) setLink(null) }}>Revoke</button>
+      <button type="button" className="button secondary" disabled={busy} onClick={() => change('/invite', 'DELETE', { email: invitation.email })}>Revoke</button>
     </div>)}</div>}
   </section>
 }

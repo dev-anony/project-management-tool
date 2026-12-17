@@ -7,15 +7,17 @@ Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env
 | Route | Access |
 | --- | --- |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Starts or ends a cookie session |
-| `GET /api/auth/me` | Session user, accessible projects, and project creation permission |
-| `POST /api/auth/accept-invite` | Redeem an unexpired setup link |
+| `GET /api/auth/me` | Session user and accessible projects |
+| `POST /api/auth/signup` | Request a verification email for a new account |
+| `POST /api/auth/complete-signup` | Redeem the email link and set a password |
+| `POST /api/auth/accept-invite` | Redeem a legacy or CLI-generated project setup link |
 | `GET /api/projects` | List projects the signed-in user belongs to |
-| `POST /api/projects` | Workspace admin; create a project with a unique key |
+| `POST /api/projects` | Any signed-in user; create a project and become its admin |
 | `GET /api/projects/:projectId` | Project members |
 | `PUT /api/projects/:projectId` | Admin or member; validates the snapshot and expected revision |
-| `GET` or `POST /api/projects/:projectId/people` | Project admin; list people, add an account, or issue a setup link |
+| `GET` or `POST /api/projects/:projectId/people` | Project admin; list people or add an existing account by email |
 | `PATCH` or `DELETE /api/projects/:projectId/people/:id` | Project admin; change a role or remove access |
-| `DELETE /api/projects/:projectId/people/invite` | Project admin; revoke a pending invitation by email |
+| `DELETE /api/projects/:projectId/people/invite` | Project admin; revoke a previously issued invitation by email |
 
 Browser writes carry `X-Stride-Request: 1` and use the same origin as the frontend. Sessions are revocable and expire after 24 hours. Project membership is checked on the server; no legacy CRUD router is mounted.
 

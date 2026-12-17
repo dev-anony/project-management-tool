@@ -2,7 +2,7 @@ import express from 'express';
 import { randomUUID } from 'node:crypto';
 import Workspace, { projectKeyPattern } from '../models/Workspace.js';
 import { requireSession } from '../utils/projectAuth.js';
-import { canCreateProjects, defaultColumns, describeProject, listProjects } from '../utils/projectDirectory.js';
+import { defaultColumns, describeProject, listProjects } from '../utils/projectDirectory.js';
 import workspaceRouter from './workspaceRouter.js';
 
 const router = express.Router();
@@ -12,7 +12,6 @@ router.get('/', requireSession, async (req, res) => {
 });
 
 router.post('/', requireSession, express.json({ limit: '8kb' }), async (req, res) => {
-  if (!await canCreateProjects(req.user._id)) return res.status(403).json({ message: 'Only workspace admins can create projects.' });
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
   const key = typeof req.body?.key === 'string' ? req.body.key.trim().toUpperCase() : '';
   if (!name || name.length > 42 || !projectKeyPattern.test(key)) {

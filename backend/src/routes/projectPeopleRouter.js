@@ -2,7 +2,7 @@ import express from 'express';
 import { isObjectIdOrHexString } from 'mongoose';
 import Workspace, { projectRoles } from '../models/Workspace.js';
 import User from '../models/Users.js';
-import { makeInvite, normalizeEmail, validEmail } from '../utils/projectAuth.js';
+import { normalizeEmail, validEmail } from '../utils/projectAuth.js';
 
 const router = express.Router();
 const actor = (req) => ({ userId: req.user._id, role: 'admin' });
@@ -26,29 +26,18 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const project = await adminProject(req);
-  if (!project) return res.status(403).json({ message: 'Only project admins can add people.' });
+  const guard = adminGuard(req);
+  if (!await Workspace.exists(guard)) return res.status(403).json({ message: 'Only project admins can add people.' });
   const email = normalizeEmail(req.body?.email);
   const { role } = req.body ?? {};
   if (!validEmail(email) || !projectRoles.includes(role)) return res.status(400).json({ message: 'Enter a valid email and project role.' });
-  const account = await User.findOne({ email }).select('isVerified').lean();
-  const guard = adminGuard(req);
-  if (account) {
-    if (!account.isVerified) return res.status(409).json({ message: 'This existing account must finish verification first.' });
-    const added = await Workspace.updateOne({ ...guard, 'members.userId': { $ne: account._id } }, {
-      $push: { members: { userId: account._id, role } }, $pull: { invites: { email } },
-    });
-    if (!added.modifiedCount) return res.status(409).json({ message: 'This account already has access, or your role changed.' });
-    return res.status(201).json({ token: null });
-  }
-
-  const { token, invite } = makeInvite(email, role);
-  // Reissuing a link replaces the previous one for this email.
-  const updated = await Workspace.updateOne(guard, [{ $set: {
-    invites: { $concatArrays: [{ $filter: { input: { $ifNull: ['$invites', []] }, cond: { $ne: ['$$this.email', { $literal: email }] } } }, [{ $literal: invite }]] },
-  } }], { updatePipeline: true });
-  if (!updated.modifiedCount) return res.status(403).json({ message: 'You no longer have admin access.' });
-  return res.status(201).json({ token });
+  const account = await User.findOne({ email, isVerified: true }).select('_id').lean();
+  if (!account) return res.status(404).json({ message: "Account doesn't exist. Ask them to create a Laneform account first." });
+  const added = await Workspace.updateOne({ ...guard, 'members.userId': { $ne: account._id } }, {
+    $push: { members: { userId: account._id, role } }, $pull: { invites: { email } },
+  });
+  if (!added.modifiedCount) return res.status(409).json({ message: 'This account already has access, or your role changed.' });
+  return res.status(201).json({ email });
 });
 
 router.delete('/invite', async (req, res) => {

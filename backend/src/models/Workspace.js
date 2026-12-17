@@ -59,7 +59,6 @@ const workspaceSchema = new Schema({
   revision: positiveInteger,
   workspace: { type: boardSchema, required: true },
   members: [{ _id: false, userId: { type: Schema.Types.ObjectId, required: true }, role: { type: String, enum: projectRoles, required: true } }],
-  workspaceAdmins: { type: [Schema.Types.ObjectId], default: undefined },
   invites: [{
     _id: false,
     userId: { type: Schema.Types.ObjectId, required: true },
