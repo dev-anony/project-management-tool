@@ -99,10 +99,12 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
     setReloadKey((key) => key + 1)
   }
 
-  async function commit(next) {
+  async function commit(next, { optimistic = false } = {}) {
     if (saving.current) return 'A save is already in progress.'
     if (revision.current === null) return 'Reload the server board before making changes.'
     saving.current = true
+    const previous = workspace
+    if (optimistic) setWorkspace(next)
     setConnection({ state: 'saving', message: '' })
     try {
       const snapshot = await putWorkspace(projectId, next, revision.current)
@@ -112,6 +114,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
       setConnection({ state: 'connected', message: '' })
       return ''
     } catch (error) {
+      if (optimistic) setWorkspace(previous)
       if (error.status === 401) onAccessChanged()
       const needsRefresh = [403, 409].includes(error.status)
       if (needsRefresh) revision.current = null
@@ -176,10 +179,14 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
     reorderColumn(id, columns[other].id)
   }
 
+  function moveBoardIssue(id, columnId, beforeId) {
+    commit({ ...workspace, issues: moveIssue(issues, id, columnId, beforeId) }, { optimistic: true })
+  }
+
   function reorderColumn(id, targetId) {
     const from = columns.findIndex((column) => column.id === id)
     const to = columns.findIndex((column) => column.id === targetId)
-    if (from >= 0 && to >= 0 && from !== to) commit({ ...workspace, columns: arrayMove(columns, from, to) })
+    if (from >= 0 && to >= 0 && from !== to) commit({ ...workspace, columns: arrayMove(columns, from, to) }, { optimistic: true })
   }
 
   function saveColumn(value) {
@@ -261,7 +268,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
             </div>
           </div>
           {connection.message && <div className="storage-warning" role="status">{connection.message} {['offline', 'conflict'].includes(connection.state) && <button type="button" className="text-button" onClick={refresh}>Reload server board</button>}</div>}
-          {workspace && (view === 'Board' ? <WorkspaceBoard columns={columns} issues={visibleIssues} allIssues={issues} projectKey={projectKey} people={people} canManage={canManage} locked={locked} onOpen={openIssue} onCreate={role === 'viewer' ? undefined : createIssue} onMove={(id, columnId, beforeId) => commit({ ...workspace, issues: moveIssue(issues, id, columnId, beforeId) })} onReorderColumn={reorderColumn} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Summary' ? <WorkspaceSummary columns={columns} issues={visibleIssues} projectKey={projectKey} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} projectKey={projectKey} people={people} onOpen={openIssue} />)}
+          {workspace && (view === 'Board' ? <WorkspaceBoard columns={columns} issues={visibleIssues} allIssues={issues} projectKey={projectKey} people={people} canManage={canManage} locked={locked} onOpen={openIssue} onCreate={role === 'viewer' ? undefined : createIssue} onMove={moveBoardIssue} onReorderColumn={reorderColumn} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Summary' ? <WorkspaceSummary columns={columns} issues={visibleIssues} projectKey={projectKey} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} projectKey={projectKey} people={people} onOpen={openIssue} />)}
         </div>}
       </main>
       {dialog?.type === 'createProject' && <CreateProjectDialog onClose={closeDialog} onCreated={onProjectCreated} onAccessChanged={onAccessChanged} />}
