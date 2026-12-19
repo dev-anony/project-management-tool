@@ -155,7 +155,7 @@
 .popover > button:not(.button) { display: flex; align-items: center; gap: 6px; text-align: left; min-height: 33px; width: 100%; border-radius: 4px; padding: 6px 8px; font-size: 12px; white-space: nowrap; }
 .popover > button:not(.button):hover:not(:disabled) { background: #f0f3f9; }
 .popover button:disabled { opacity: .45; }
-.profile-popover > div { display: grid; padding: 8px; border-bottom: 1px solid var(--line); }
+.profile-popover > div { display: grid; padding: 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .profile-popover > div span { color: var(--muted); font-size: 12px; }
 .filter-popover { padding: 12px; width: 220px; }
 .filter-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }

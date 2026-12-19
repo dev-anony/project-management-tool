@@ -5,7 +5,7 @@ import WorkspaceBoard, { IssueList, WorkspaceSummary } from '../components/Works
 import { CreateProjectDialog, IssueDialog, NameDialog } from '../components/WorkspaceDialogs.jsx'
 import ProjectPeople from '../components/ProjectPeople.jsx'
 import { fetchWorkspace, issueKey, moveIssue, priorities, putWorkspace, types } from '../services/workspaceStore.js'
-import { presentPerson, roleLabels } from '../services/projectApi.js'
+import { presentPerson } from '../services/projectApi.js'
 
 const tabs = [
   { name: 'Board', Icon: Kanban },
@@ -215,7 +215,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
             <span className="top-divider" />
             <div className="popover-anchor">
               <button type="button" className={`avatar profile ${user.tone}`} title={user.name} aria-label={`Account: ${user.name}`} aria-expanded={menu === 'profile'} onClick={() => setMenu(menu === 'profile' ? null : 'profile')}>{user.initials}</button>
-              {menu === 'profile' && <div className="popover profile-popover"><div><strong>{user.name}</strong><span>{roleLabels[role] ?? user.email}</span></div>{projectId && <button type="button" onClick={() => navigate('For you')}><Sparkles size={16} /> My issues</button>}<button type="button" disabled={busy || signingOut} onClick={onSignOut}><LogOut size={16} /> Sign out</button></div>}
+              {menu === 'profile' && <div className="popover profile-popover"><div><strong>{user.name}</strong><span>{user.email}</span></div>{projectId && <button type="button" onClick={() => navigate('For you')}><Sparkles size={16} /> My issues</button>}<button type="button" disabled={busy || signingOut} onClick={onSignOut}><LogOut size={16} /> Sign out</button></div>}
             </div>
           </div>
         </div>
