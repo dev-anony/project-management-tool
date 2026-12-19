@@ -3,6 +3,7 @@ import { isObjectIdOrHexString } from 'mongoose';
 import Workspace, { projectRoles } from '../models/Workspace.js';
 import User from '../models/Users.js';
 import { normalizeEmail, validEmail } from '../utils/projectAuth.js';
+import { disconnectProjectMember, publishProjectRevision } from '../utils/projectEvents.js';
 
 const router = express.Router();
 const actor = (req) => ({ userId: req.user._id, role: 'admin' });
@@ -62,12 +63,14 @@ router.patch('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   const { id } = req.params;
   if (!isObjectIdOrHexString(id) || req.user._id.equals(id)) return res.status(400).json({ message: 'You cannot remove your own access.' });
-  const result = await Workspace.updateOne({ ...adminGuard(req), 'members.userId': id }, {
+  const project = await Workspace.findOneAndUpdate({ ...adminGuard(req), 'members.userId': id }, {
     $pull: { members: { userId: id } },
     $set: { 'workspace.issues.$[issue].assignee': '' },
     $inc: { revision: 1 },
-  }, { arrayFilters: [{ 'issue.assignee': id }] });
-  if (!result.matchedCount) return res.status(403).json({ message: 'The member or your admin access is no longer available.' });
+  }, { arrayFilters: [{ 'issue.assignee': id }], returnDocument: 'after' }).select('revision').lean();
+  if (!project) return res.status(403).json({ message: 'The member or your admin access is no longer available.' });
+  disconnectProjectMember(req.projectId, id);
+  publishProjectRevision(req.projectId, project.revision);
   return res.status(204).end();
 });
 

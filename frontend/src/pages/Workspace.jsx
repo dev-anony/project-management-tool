@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { arrayMove } from '@dnd-kit/sortable'
 import { ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Command, Ellipsis, Kanban, LayoutGrid, List, LogOut, Menu, Plus, Search, SlidersHorizontal, Sparkles, Users, X } from 'lucide-react'
 import WorkspaceBoard, { IssueList, WorkspaceSummary } from '../components/WorkspaceBoard.jsx'
@@ -28,6 +28,10 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
   const [reloadKey, setReloadKey] = useState(0)
   const revision = useRef(null)
   const saving = useRef(false)
+  const liveRequest = useRef(null)
+  const [announcedRevision, setAnnouncedRevision] = useState(0)
+  const [liveConnected, setLiveConnected] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const [view, setView] = useState('Board')
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState({ type: '', priority: '', assignee: '' })
@@ -52,16 +56,20 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
     return matchesSearch && (!filters.type || filters.type === issue.type) && (!filters.priority || filters.priority === issue.priority) && (!filters.assignee || filters.assignee === (issue.assignee || 'unassigned')) && (!isPersonal || issue.assignee === user.id)
   })
 
+  const applySnapshot = useCallback((snapshot) => {
+    revision.current = snapshot.revision
+    setWorkspace(snapshot.workspace)
+    setPeople(snapshot.people.map(presentPerson))
+    onProjectChanged(projectId, snapshot.workspace.name, snapshot.role)
+    if (snapshot.role !== 'admin') setView((current) => current === 'People' ? 'Board' : current)
+  }, [projectId, onProjectChanged])
+
   useEffect(() => {
     if (!projectId) return
     const controller = new AbortController()
     fetchWorkspace(projectId, controller.signal).then((snapshot) => {
       if (controller.signal.aborted) return
-      revision.current = snapshot.revision
-      setWorkspace(snapshot.workspace)
-      setPeople(snapshot.people.map(presentPerson))
-      onProjectChanged(projectId, snapshot.workspace.name, snapshot.role)
-      if (snapshot.role !== 'admin') setView((current) => current === 'People' ? 'Board' : current)
+      applySnapshot(snapshot)
       setConnection({ state: 'connected', message: '' })
     }).catch((error) => {
       if (controller.signal.aborted) return
@@ -69,7 +77,51 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
       else setConnection({ state: 'offline', message: 'Could not load the server board.' })
     })
     return () => controller.abort()
-  }, [projectId, reloadKey, onProjectChanged, onAccessChanged])
+  }, [projectId, reloadKey, applySnapshot, onAccessChanged])
+
+  useEffect(() => {
+    if (!projectId) return
+    const stream = new EventSource(`/api/projects/${encodeURIComponent(projectId)}/events`)
+    stream.addEventListener('workspace', (event) => {
+      const next = Number(event.data)
+      if (!Number.isSafeInteger(next) || next < 1) return
+      setLiveConnected(true)
+      setAnnouncedRevision((previous) => Math.max(previous, next))
+    })
+    stream.addEventListener('access-changed', () => {
+      stream.close()
+      onAccessChanged()
+    })
+    stream.onerror = () => setLiveConnected(false)
+    return () => stream.close()
+  }, [projectId, onAccessChanged])
+
+  // Keep a drag or open editor on its original revision so a stale save is rejected.
+  const canSync = !dialog && !dragging && !signingOut && ['connected', 'error'].includes(connection.state)
+  useEffect(() => {
+    if (!projectId || !canSync || revision.current === null || announcedRevision <= revision.current) return
+    const controller = new AbortController()
+    liveRequest.current = controller
+    let retry
+    async function sync() {
+      try {
+        const snapshot = await fetchWorkspace(projectId, controller.signal)
+        if (controller.signal.aborted || saving.current) return
+        if (snapshot.revision > revision.current) applySnapshot(snapshot)
+        if (snapshot.revision < announcedRevision) retry = setTimeout(sync, 3000)
+      } catch (error) {
+        if (controller.signal.aborted) return
+        if ([401, 403].includes(error.status)) onAccessChanged()
+        else retry = setTimeout(sync, 3000)
+      }
+    }
+    sync()
+    return () => {
+      controller.abort()
+      clearTimeout(retry)
+      liveRequest.current = null
+    }
+  }, [projectId, canSync, announcedRevision, applySnapshot, onAccessChanged])
 
   useEffect(() => {
     if (menu !== 'profile' || !projectId) return
@@ -107,6 +159,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
   }, [])
 
   function refresh() {
+    liveRequest.current?.abort()
     revision.current = null
     setConnection({ state: 'loading', message: '' })
     setDialog(null)
@@ -116,6 +169,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
   async function commit(next, { optimistic = false } = {}) {
     if (saving.current) return 'A save is already in progress.'
     if (revision.current === null) return 'Reload the server board before making changes.'
+    liveRequest.current?.abort()
     saving.current = true
     const previous = workspace
     if (optimistic) setWorkspace(next)
@@ -141,6 +195,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
   }
 
   function navigate(next) {
+    setDragging(false)
     if (isPersonal !== (next === 'For you')) {
       setFilters({ type: '', priority: '', assignee: '' })
       setQuery('')
@@ -151,8 +206,14 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
   }
 
   function openDialog(next) {
+    liveRequest.current?.abort()
     setMenu(null)
     setDialog(next)
+  }
+
+  function trackDrag(active) {
+    if (active) liveRequest.current?.abort()
+    setDragging(active)
   }
 
   const openIssue = (id) => openDialog({ type: 'issue', id })
@@ -185,7 +246,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
   function columnAction(action, id) {
     setMenu(null)
     if (action === 'rename') {
-      setDialog({ type: 'renameColumn', id })
+      openDialog({ type: 'renameColumn', id })
       return
     }
     if (action === 'delete') {
@@ -251,7 +312,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
             return <button type="button" key={entry.id} title={`${entry.name} (${entry.key})`} className={`nav-item project-nav${selected ? ' selected' : ''}`} aria-current={selected ? 'page' : undefined} disabled={busy || signingOut} onClick={() => { if (entry.id === projectId) navigate('Board'); else onProjectSelect(entry.id) }}><ProjectMark /><span>{entry.name}</span>{selected && <ChevronRight className="nav-chevron" size={15} />}</button>
           })}
         </div>
-        <div className="sidebar-footer"><div className="local-mark" aria-hidden="true"><LayoutGrid size={15} /></div><div><strong>Studio workspace</strong><span>{!projectId ? 'No projects' : connection.state === 'saving' ? 'Saving...' : connection.state === 'loading' ? 'Connecting...' : connection.state === 'connected' ? 'Server connected' : 'Not synced'}</span></div></div>
+        <div className="sidebar-footer"><div className="local-mark" aria-hidden="true"><LayoutGrid size={15} /></div><div><strong>Studio workspace</strong><span>{!projectId ? 'No projects' : connection.state === 'saving' ? 'Saving...' : connection.state === 'loading' ? 'Connecting...' : connection.state === 'connected' ? (liveConnected ? 'Live updates on' : 'Live updates offline') : 'Not synced'}</span></div></div>
       </aside>
 
       <main className="workspace-main">
@@ -287,7 +348,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
             </div>
           </div>
           {connection.message && <div className="storage-warning" role="status">{connection.message} {['offline', 'conflict'].includes(connection.state) && <button type="button" className="text-button" onClick={refresh}>Reload server board</button>}</div>}
-          {workspace && (view === 'Board' ? <WorkspaceBoard columns={columns} issues={visibleIssues} allIssues={issues} projectKey={projectKey} people={people} canManage={canManage} locked={locked} onOpen={openIssue} onCreate={role === 'viewer' ? undefined : createIssue} onMove={moveBoardIssue} onReorderColumn={reorderColumn} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Summary' ? <WorkspaceSummary columns={columns} issues={visibleIssues} projectKey={projectKey} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} projectKey={projectKey} people={people} onOpen={openIssue} />)}
+          {workspace && (view === 'Board' ? <WorkspaceBoard columns={columns} issues={visibleIssues} allIssues={issues} projectKey={projectKey} people={people} canManage={canManage} locked={locked} onOpen={openIssue} onCreate={role === 'viewer' ? undefined : createIssue} onMove={moveBoardIssue} onReorderColumn={reorderColumn} onDragChange={trackDrag} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Summary' ? <WorkspaceSummary columns={columns} issues={visibleIssues} projectKey={projectKey} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} projectKey={projectKey} people={people} onOpen={openIssue} />)}
         </div>}
       </main>
       {dialog?.type === 'createProject' && <CreateProjectDialog onClose={closeDialog} onCreated={onProjectCreated} onAccessChanged={onAccessChanged} />}

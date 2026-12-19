@@ -18,10 +18,14 @@ export function makeInvite(email, role) {
   return { token, invite };
 }
 
-export async function requireSession(req, res, next) {
+export async function sessionUser(req) {
   const token = req.cookies?.[cookie];
   const session = validToken(token) && await Session.findOne({ _id: digest(token), expiresAt: { $gt: new Date() } }).lean();
-  const user = session && await User.findOne({ _id: session.userId, isVerified: true }).select('name email').lean();
+  return session && User.findOne({ _id: session.userId, isVerified: true }).select('name email').lean();
+}
+
+export async function requireSession(req, res, next) {
+  const user = await sessionUser(req);
   if (!user) return res.status(401).json({ message: 'Sign in to continue.' });
   req.user = user;
   return next();

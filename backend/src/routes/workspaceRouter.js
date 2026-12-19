@@ -2,12 +2,13 @@ import express from 'express';
 import Workspace, { primaryProjectId } from '../models/Workspace.js';
 import peopleRouter, { projectPeople } from './projectPeopleRouter.js';
 import { requireSession } from '../utils/projectAuth.js';
+import { publishProjectRevision, streamProject } from '../utils/projectEvents.js';
 
 const router = express.Router({ mergeParams: true });
 const member = (project, req) => project?.members?.find((entry) => entry.userId.equals(req.user._id));
 const snapshot = (record) => ({ revision: record.revision, workspace: record.workspace });
 const forbidden = (res) => res.status(403).json({ message: 'Your project role does not allow this action.' });
-const conflict = (res) => res.status(409).json({ message: 'This board changed in another tab. Reload before making more changes.' });
+const conflict = (res) => res.status(409).json({ message: 'This board changed elsewhere. Reload before making more changes.' });
 
 function canEditIssues(current, next) {
   if (current.name !== next.name || current.columns.length !== next.columns.length) return false;
@@ -31,6 +32,7 @@ router.use((req, res, next) => {
   return next();
 });
 router.use('/people', peopleRouter);
+router.get('/events', streamProject);
 
 router.get('/', async (req, res) => {
   try {
@@ -72,7 +74,10 @@ router.put('/', async (req, res) => {
       $set: { revision: candidate.revision, workspace: next },
     }, { returnDocument: 'after' }).select('workspace revision').lean();
 
-    if (saved) return res.json(snapshot(saved));
+    if (saved) {
+      publishProjectRevision(req.projectId, saved.revision);
+      return res.json(snapshot(saved));
+    }
   } catch (error) {
     if (['ValidationError', 'StrictModeError', 'CastError'].includes(error.name)) {
       return res.status(400).json({ message: 'The workspace contains invalid columns or issues.' });

@@ -120,7 +120,7 @@ function boardKeyboardCoordinates(event, args) {
   })
 }
 
-export default function WorkspaceBoard({ columns, issues, allIssues, projectKey, people, locked, canManage, onOpen, onCreate, onMove, onReorderColumn, onColumnAction, onAdd, menu, setMenu }) {
+export default function WorkspaceBoard({ columns, issues, allIssues, projectKey, people, locked, canManage, onOpen, onCreate, onMove, onReorderColumn, onDragChange, onColumnAction, onAdd, menu, setMenu }) {
   const [drag, setDrag] = useState(null)
   const [isPanning, setIsPanning] = useState(false)
   const pan = useRef(null)
@@ -131,8 +131,13 @@ export default function WorkspaceBoard({ columns, issues, allIssues, projectKey,
     useSensor(KeyboardSensor, { coordinateGetter: boardKeyboardCoordinates }),
   )
 
-  function finishDrop({ active, over, collisions: hits }) {
+  function resetDrag() {
     setDrag(null)
+    onDragChange(false)
+  }
+
+  function finishDrop({ active, over, collisions: hits }) {
+    resetDrag()
     if (!over || over.id === active.id) return
     if (active.data.current?.kind === 'column') {
       onReorderColumn(active.id, over.id)
@@ -170,7 +175,7 @@ export default function WorkspaceBoard({ columns, issues, allIssues, projectKey,
   }
 
   return (
-    <DndContext sensors={sensors} collisionDetection={collisions} onDragStart={({ active }) => { setDrag({ id: active.id, kind: active.data.current?.kind }); setMenu(null) }} onDragEnd={finishDrop} onDragCancel={() => setDrag(null)}>
+    <DndContext sensors={sensors} collisionDetection={collisions} onDragStart={({ active }) => { setDrag({ id: active.id, kind: active.data.current?.kind }); onDragChange(true); setMenu(null) }} onDragEnd={finishDrop} onDragCancel={resetDrag}>
       <div className={`board-scroll${isPanning ? ' is-panning' : ''}${locked ? ' board-locked' : ''}${canManage ? '' : ' board-no-column-drag'}`} onPointerDown={startPan} onPointerMove={movePan} onLostPointerCapture={stopPan}>
         <div className="board-track">
           <SortableContext items={columns.map((column) => column.id)} strategy={horizontalListSortingStrategy}>

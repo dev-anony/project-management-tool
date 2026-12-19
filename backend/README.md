@@ -14,6 +14,7 @@ Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env
 | `GET /api/projects` | List projects the signed-in user belongs to |
 | `POST /api/projects` | Any signed-in user; create a project and become its admin |
 | `GET /api/projects/:projectId` | Project members |
+| `GET /api/projects/:projectId/events` | Project members; server-sent revision updates |
 | `PUT /api/projects/:projectId` | Admin or member; validates the snapshot and expected revision |
 | `GET` or `POST /api/projects/:projectId/people` | Project admin; list people or add an existing account by email |
 | `PATCH` or `DELETE /api/projects/:projectId/people/:id` | Project admin; change a role or remove access |
@@ -22,5 +23,7 @@ Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env
 Browser writes carry `X-Stride-Request: 1` and use the same origin as the frontend. Sessions are revocable and expire after 24 hours. Project membership is checked on the server; no legacy CRUD router is mounted.
 
 `/api/workspace` remains a protected alias for the original `studio` project.
+
+Live updates use same-origin Server-Sent Events. The stream sends revision numbers only; clients fetch the latest authorized snapshot after a change. Notifications are immediate within one server instance. If deployed across multiple instances, the heartbeat checks MongoDB for missed updates every 15 seconds. Configure any reverse proxy to stream this route without buffering.
 
 `npm test` runs schema tests. Set `WORKSPACE_TEST_MONGO_URI` to a local MongoDB URI to also run authentication, authorization, and persistence tests in an isolated database.

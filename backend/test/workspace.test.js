@@ -47,12 +47,42 @@ test('project access, account setup, role enforcement, and board persistence', {
   app.use('/api/auth', express.json(), authRouter);
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const controllers = new Set();
+  t.after(() => {
+    for (const controller of controllers) controller.abort();
+    return new Promise((resolve) => server.close(resolve));
+  });
   const url = `http://127.0.0.1:${server.address().port}/api`;
-  const request = (path, { method = 'GET', body, cookie, guard = true } = {}) => fetch(`${url}/${path}`, {
-    method, headers: { ...(guard ? { 'X-Stride-Request': '1' } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+  const request = (path, { method = 'GET', body, cookie, guard = true, signal } = {}) => fetch(`${url}/${path}`, {
+    method, signal, headers: { ...(guard ? { 'X-Stride-Request': '1' } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
+  const openEvents = async (path, cookie) => {
+    const controller = new AbortController();
+    controllers.add(controller);
+    const response = await request(path, { cookie, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]) });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^text\/event-stream\b/);
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = '';
+    return {
+      close() { controller.abort(); controllers.delete(controller); },
+      async next() {
+        for (;;) {
+          const boundary = buffer.indexOf('\n\n');
+          if (boundary >= 0) {
+            const frame = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            if (frame.startsWith('event: ')) return frame;
+          } else {
+            const { value, done } = await reader.read();
+            if (done) return null;
+            buffer += value;
+          }
+        }
+      },
+    };
+  };
   const post = (path, body, cookie) => request(path, { method: 'POST', body, cookie });
   const put = (workspace, revision, cookie) => request('workspace', { method: 'PUT', body: { workspace, revision }, cookie });
   const cookieOf = (response) => response.headers.getSetCookie().find((value) => value.startsWith('stride_session=') && !value.startsWith('stride_session=;'))?.split(';')[0];
@@ -65,6 +95,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   const oldInvite = makeInvite('pending@example.test', 'member');
   await Workspace.create({ _id: 'studio', revision: 1, workspace: board, invites: [invite, oldInvite.invite] });
   assert.equal((await request('workspace')).status, 401);
+  assert.equal((await request('projects/studio/events')).status, 401);
   assert.equal((await request('auth/me')).status, 401);
   const accept = (setupToken, name) => post('auth/accept-invite', { token: setupToken, password, name, role: 'admin' });
   const owner = await accept(token, 'Project Admin');
@@ -150,6 +181,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.deepEqual(newcomer.projects, []);
   assert.equal(newcomer.canCreateProjects, true);
   assert.equal((await request('workspace', { cookie: member })).status, 403);
+  assert.equal((await request('projects/studio/events', { cookie: member })).status, 403);
   assert.equal((await post('projects', { name: 'Personal Board', key: 'ME' })).status, 401);
   const personal = await post('projects', { name: 'Personal Board', key: 'ME' }, member);
   assert.equal(personal.status, 201);
@@ -205,11 +237,34 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal((await put({ ...board, issues: [] }, 1, member)).status, 403);
   assert.equal((await put({ ...board, issues: [{ ...board.issues[0], assignee: new mongoose.Types.ObjectId().toString() }] }, 1, member)).status, 400);
   const moved = { ...board, issues: [{ ...board.issues[0], columnId: 'done', assignee: memberData.user.id }] };
+  const memberEvents = await openEvents('projects/studio/events', member);
+  const viewerEvents = await openEvents('projects/studio/events', viewer);
+  const personalEvents = await openEvents(`projects/${personalProject.id}/events`, member);
+  const assertRevision = async (stream, revision) => assert.equal(await stream.next(), `event: workspace\ndata: ${revision}`);
+  await assertRevision(memberEvents, 1);
+  await assertRevision(viewerEvents, 1);
+  await assertRevision(personalEvents, 1);
+  const personalPath = `projects/${personalProject.id}`;
+  const personalBoard = await (await request(personalPath, { cookie: member })).json();
+  const savedPersonal = await request(personalPath, {
+    method: 'PUT', body: { workspace: { ...personalBoard.workspace, name: 'Updated Personal Board' }, revision: 1 }, cookie: member,
+  });
+  assert.equal(savedPersonal.status, 200);
+  await assertRevision(personalEvents, 2);
   const results = await Promise.all([put(moved, 1, member), put(moved, 1, member)]);
   assert.deepEqual(results.map((response) => response.status).sort(), [200, 409]);
   await Promise.all(results.map((response) => response.json()));
+  await assertRevision(memberEvents, 2);
+  await assertRevision(viewerEvents, 2);
+  viewerEvents.close();
   assert.equal((await put({ ...moved, columns: [] }, 2, admin)).status, 400);
   assert.equal((await put({ ...moved, columns: board.columns.toReversed() }, 2, admin)).status, 200);
+  await assertRevision(memberEvents, 3);
+  assert.equal((await request(personalPath, { method: 'PUT', body: { workspace: personalBoard.workspace, revision: 2 }, cookie: member })).status, 200);
+  await assertRevision(personalEvents, 3);
+  personalEvents.close();
+  const reconnected = await openEvents('projects/studio/events', viewer);
+  await assertRevision(reconnected, 3);
   const snapshot = await (await request('workspace', { cookie: viewer })).json();
   assert.equal(snapshot.revision, 3);
   assert.equal(snapshot.workspace.columns[0].id, 'done');
@@ -223,6 +278,11 @@ test('project access, account setup, role enforcement, and board persistence', {
   ]);
   assert.equal((await put(moved, 3, member)).status, 403);
   assert.equal((await request(`workspace/people/${memberData.user.id}`, { method: 'DELETE', cookie: admin })).status, 204);
+  assert.equal(await memberEvents.next(), 'event: access-changed\ndata: {}');
+  assert.equal(await memberEvents.next(), null);
+  memberEvents.close();
+  await assertRevision(reconnected, 4);
+  reconnected.close();
   assert.equal((await request('workspace', { cookie: member })).status, 403);
   const afterRemoval = await (await request('workspace', { cookie: admin })).json();
   assert.equal(afterRemoval.workspace.issues[0].assignee, '');
