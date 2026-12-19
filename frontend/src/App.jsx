@@ -24,11 +24,13 @@ function AccountForm({ mode, token, onSuccess, onSwitch }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [requested, setRequested] = useState(false)
+  const [canResend, setCanResend] = useState(false)
+  const [notice, setNotice] = useState('')
   const signingIn = mode === 'login'
   const requesting = mode === 'signup'
   const completing = Boolean(token)
   if (requested) return <AccessPanel title="Check your email">
-    <p role="status" className="muted">If the address is available, you’ll receive a link to finish creating your account. If you already have an account, sign in.</p>
+    <p role="status" className="muted">If the address is available, you’ll receive a verification link. Open it, then sign in with the password you chose. Already have an account? Sign in as usual.</p>
     <button type="button" className="button primary" onClick={onSwitch}>Back to sign in</button>
     <button type="button" className="text-button" onClick={() => setRequested(false)}>Use a different email</button>
   </AccessPanel>
@@ -37,20 +39,29 @@ function AccountForm({ mode, token, onSuccess, onSwitch }) {
     <form className="access-form" onSubmit={async (event) => {
       event.preventDefault()
       const fields = Object.fromEntries(new FormData(event.currentTarget))
+      const resend = event.nativeEvent.submitter?.value === 'resend-verification'
       setBusy(true)
       setError('')
+      setNotice('')
       try {
-        await apiRequest(`auth/${mode}`, { method: 'POST', body: completing ? { ...fields, token } : fields })
-        if (requesting) setRequested(true)
+        await apiRequest(`auth/${resend ? 'resend-verification' : mode}`, { method: 'POST', body: completing ? { ...fields, token } : fields })
+        if (resend) setNotice('Verification email sent. Check your inbox and spam folder, then sign in here.')
+        else if (requesting) setRequested(true)
         else onSuccess()
-      } catch (problem) { setError(problem.message) }
+      } catch (problem) {
+        if (signingIn && !resend) setCanResend(problem.code === 'EMAIL_NOT_VERIFIED')
+        setError(problem.message)
+      }
       finally { setBusy(false) }
     }}>
-      <label className="field">{completing ? 'Full name' : 'Email address'}<input name={completing ? 'name' : 'email'} type={completing ? 'text' : 'email'} autoComplete={completing ? 'name' : 'username'} maxLength={completing ? 80 : 254} required autoFocus disabled={busy} /></label>
-      {!requesting && <label className="field">Password<input name="password" type="password" autoComplete={completing ? 'new-password' : 'current-password'} aria-describedby={completing ? 'password-requirement' : undefined} minLength={completing ? 12 : undefined} maxLength={72} required disabled={busy} /></label>}
-      {completing && <p className="muted" id="password-requirement">Use at least 12 characters.</p>}
+      {!signingIn && <label className="field">Full name<input name="name" autoComplete="name" maxLength={80} required autoFocus disabled={busy} /></label>}
+      {!completing && <label className="field">Email address<input name="email" type="email" autoComplete="username" maxLength={254} required autoFocus={signingIn} disabled={busy} /></label>}
+      <label className="field">Password<input name="password" type="password" autoComplete={signingIn ? 'current-password' : 'new-password'} aria-describedby={signingIn ? undefined : 'password-requirement'} minLength={signingIn ? undefined : 12} maxLength={72} required disabled={busy} /></label>
+      {!signingIn && <p className="muted" id="password-requirement">Use at least 12 characters.</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
-      <button className="button primary" type="submit" disabled={busy}>{busy ? 'Please wait...' : signingIn ? 'Sign in' : requesting ? 'Send setup link' : 'Create account'} <ArrowRight size={16} /></button>
+      {notice && <p className="muted" role="status">{notice}</p>}
+      <button className="button primary" type="submit" disabled={busy}>{busy ? 'Please wait...' : signingIn ? 'Sign in' : 'Create account'} <ArrowRight size={16} /></button>
+      {canResend && <button type="submit" className="text-button" value="resend-verification" disabled={busy}>Resend verification email</button>}
       <button type="button" className="text-button" disabled={busy} onClick={onSwitch}>{signingIn ? 'Create an account' : 'Back to sign in'}</button>
     </form>
   </AccessPanel>
@@ -62,7 +73,6 @@ function App() {
   const [activeProjectId, setActiveProjectId] = useState(() => new URLSearchParams(location.search).get('project'))
   const [accountMode, setAccountMode] = useState('login')
   const setup = new URLSearchParams(useSyncExternalStore(subscribeToSetupLink, getSetupHash).slice(1))
-  const signup = setup.get('signup')
   const invite = setup.get('invite')
   const [load, setLoad] = useState(0)
   const [signingOut, setSigningOut] = useState(false)
@@ -111,7 +121,12 @@ function App() {
     finally { setSigningOut(false) }
   }
 
-  if (signup || invite) return <AccountForm key={signup || invite} mode={signup ? 'complete-signup' : 'accept-invite'} token={signup || invite} onSwitch={() => { clearSetupLink(); setAccountMode('login') }} onSuccess={() => { clearSetupLink(); refreshSession() }} />
+  if (invite) return <AccountForm key={invite} mode="accept-invite" token={invite} onSwitch={() => { clearSetupLink(); setAccountMode('login') }} onSuccess={() => { clearSetupLink(); refreshSession() }} />
+  if (setup.has('signup')) return <AccessPanel title="This setup link is no longer supported">
+    <p className="muted">Start a new signup to receive a verification email.</p>
+    <button type="button" className="button primary" onClick={() => { clearSetupLink(); setAccountMode('signup') }}>Create an account</button>
+    <button type="button" className="text-button" onClick={() => { clearSetupLink(); setAccountMode('login') }}>Back to sign in</button>
+  </AccessPanel>
   if (session === undefined) return <AccessPanel title="Connecting to Laneform"><p className="muted" role="status">Checking your session...</p></AccessPanel>
   if (!session && error) return <AccessPanel title="Unable to connect"><p role="alert" className="field-error">{error}</p><button className="button secondary" onClick={refreshSession}>Try again</button></AccessPanel>
   if (!session) return <AccountForm key={accountMode} mode={accountMode} onSuccess={refreshSession} onSwitch={() => setAccountMode((current) => current === 'login' ? 'signup' : 'login')} />

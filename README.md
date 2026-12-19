@@ -66,9 +66,16 @@ Open the URL Vite prints (default `http://127.0.0.1:5174`). Vite reads `WORKSPAC
 
 ### Set Up Access
 
-On the sign-in page, select **Create an account**, enter your email, and open the setup link sent to your inbox. Set your name and password on that page. The link expires after 30 minutes. A new account starts without access to any existing projects.
+On the sign-in page, select **Create an account** and enter your name, email, and password. Open the verification link in your inbox, then return to Laneform and sign in. If the email does not arrive, enter your credentials on the sign-in page to get the **Resend verification email** option. A new account starts without access to any existing projects.
 
-Enable email signup on the backend with `MAILTRAP_TOKEN` and `SIGNUP_FROM_EMAIL`, using a Mailtrap Email API token and an address on a [verified sending domain](https://docs.mailtrap.io/getting-started). On Render, set both in the web service's Environment settings. `WORKSPACE_URL` (or `RENDER_EXTERNAL_URL`) determines where the setup link opens. Without email configuration, existing users can still sign in, but new signup is unavailable.
+#### Enable Firebase Signup
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a project on the free Spark plan. Open **Authentication > Sign-in method** and enable **Email/Password**. Leave **Email link (passwordless sign-in)** off.
+2. In **Project settings > General**, register a Web app and copy the `apiKey` from its configuration. You do not need Firebase Hosting or a service account key.
+3. In **Authentication > Settings > Authorized domains**, add the hostname of your Laneform deployment (for example, `project-management-tool-1gb7.onrender.com`, without `https://`). For local testing, authorize the exact hostname you use (for example, `127.0.0.1`) in a separate Firebase project.
+4. Set `FIREBASE_API_KEY` on the Render web service (or in `backend/.env` locally) and redeploy. Keep `MONGO_URI` unchanged. `WORKSPACE_URL` (or Render's `RENDER_EXTERNAL_URL`) determines where Firebase's verification page sends users back.
+
+Firebase sends the message from its default domain. Keep the same Firebase project for this deployment: switching the key to another project would prevent Firebase users from signing in. Without the key, legacy password logins still work, but Firebase signup and login are unavailable.
 
 Existing accounts and projects are retained. In **People**, project admins add an existing account by its email and choose a role. If the account does not exist or signup is not complete, ask that person to sign up first. Roles are project-scoped:
 
@@ -80,7 +87,7 @@ Existing accounts and projects are retained. In **People**, project admins add a
 
 Anyone signed in can use **Projects > +** to create a project with a unique issue key. The creator becomes that project's admin, even if they are only a Member or Viewer in another project. Each project has its own board and membership, and users only see projects they belong to.
 
-Old setup links still work until they expire. `npm run invite-admin -- you@example.com` from `backend` remains available to bootstrap the original Product Studio project, not to create an ordinary account. There is no password-reset flow yet.
+Previously emailed account setup links no longer work; start a new signup if yours was incomplete. `npm run invite-admin -- you@example.com` from `backend` remains available to bootstrap the original Product Studio project, not to create an ordinary account. Laneform does not expose a password-reset page yet.
 
 ### Deploy on One HTTPS Origin
 
@@ -100,7 +107,7 @@ Old setup links still work until they expire. `npm run invite-admin -- you@examp
 | `NODE_ENV` | `production` for secure session cookies |
 | `MONGO_URI` | Private connection string for the deployment database |
 | `WORKSPACE_URL` | Public HTTPS origin for setup links, e.g. `https://laneform.example.com`. On Render, omit it to use the built-in `RENDER_EXTERNAL_URL`. |
-| `MAILTRAP_TOKEN` / `SIGNUP_FROM_EMAIL` | Email API credentials and verified sender address required to send account setup links |
+| `FIREBASE_API_KEY` | Firebase Web API key, required for public signup and Firebase account sign-in |
 | `HOST` / `PORT` | Defaults: `0.0.0.0` / `5000`; use the port your host provides |
 | `SERVE_FRONTEND` | Defaults to `true` in production. Set `false` if a separate reverse proxy serves the build and forwards `/api` on the same public domain. |
 | `FRONTEND_DIST` | Defaults to `../frontend/dist` relative to `backend/` |

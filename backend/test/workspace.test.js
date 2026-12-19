@@ -9,7 +9,6 @@ import mongoose from 'mongoose';
 import Workspace from '../src/models/Workspace.js';
 import User from '../src/models/Users.js';
 import Session from '../src/models/Session.js';
-import SignupRequest from '../src/models/SignupRequest.js';
 import authRouter from '../src/routes/authRouter.js';
 import workspaceRouter from '../src/routes/workspaceRouter.js';
 import projectsRouter from '../src/routes/projectsRouter.js';
@@ -40,7 +39,8 @@ test('project access, account setup, role enforcement, and board persistence', {
     finally { await mongoose.disconnect(); }
   });
   const app = express();
-  const setupLinks = new Map();
+  const firebaseAccounts = new Map();
+  const verificationEmails = [];
   app.use('/api', cookieParser(), browserWrites);
   app.use('/api/workspace', workspaceRouter);
   app.use('/api/projects', projectsRouter);
@@ -60,7 +60,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   const adminEmail = 'admin@example.test';
   const memberEmail = 'member@example.test';
   const viewerEmail = 'viewer@example.test';
-  await Promise.all([Workspace.init(), User.init(), Session.init(), SignupRequest.init()]);
+  await Promise.all([Workspace.init(), User.init(), Session.init()]);
   const { token, invite } = makeInvite(adminEmail, 'admin');
   const oldInvite = makeInvite('pending@example.test', 'member');
   await Workspace.create({ _id: 'studio', revision: 1, workspace: board, invites: [invite, oldInvite.invite] });
@@ -77,18 +77,50 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.deepEqual(me.projects, [{ id: 'studio', key: 'PS', name: 'Test project', role: 'admin' }]);
   assert.equal(me.canCreateProjects, true);
   assert.equal((await request('auth/logout', { method: 'POST', cookie: admin, guard: false })).status, 403);
-  assert.equal((await post('auth/signup', { email: memberEmail })).status, 503);
-  app.locals.sendSignupEmail = async (email, code) => { setupLinks.set(email, code); };
+  assert.equal((await post('auth/signup', { email: memberEmail, name: 'New Account', password })).status, 503);
+  app.locals.firebaseAuth = {
+    register({ email, name, password: secret }) {
+      if (firebaseAccounts.has(email)) return { outcome: 'duplicate' };
+      const uid = randomUUID();
+      const idToken = randomUUID();
+      firebaseAccounts.set(email, { uid, idToken, email, name, secret, verified: false });
+      return { idToken };
+    },
+    authenticate(email, secret) {
+      const account = firebaseAccounts.get(email);
+      return account?.secret === secret ? account : { outcome: 'invalid' };
+    },
+    sendVerification(idToken) {
+      const account = [...firebaseAccounts.values()].find((entry) => entry.idToken === idToken);
+      assert.ok(account);
+      verificationEmails.push(account.email);
+      return {};
+    },
+  };
   const signup = async (email, name) => {
-    const requestLink = await post('auth/signup', { email, password: 'a password from another person', role: 'admin' });
+    const normalized = email.trim().toLowerCase();
+    const requestLink = await post('auth/signup', { email, name, password, role: 'admin' });
     assert.equal(requestLink.status, 202);
     assert.deepEqual(await requestLink.json(), { accepted: true });
     assert.equal(cookieOf(requestLink), undefined);
-    const setupToken = setupLinks.get(email.trim().toLowerCase());
-    assert.ok(setupToken);
-    const created = await post('auth/complete-signup', { token: setupToken, email: adminEmail, name, password, role: 'admin' });
-    assert.equal(created.status, 201);
-    assert.deepEqual(Object.keys((await created.json()).user).sort(), ['email', 'id', 'name']);
+    assert.equal(verificationEmails.at(-1), normalized);
+    const unverified = await post('auth/login', { email, password });
+    assert.equal(unverified.status, 403);
+    assert.equal((await unverified.json()).code, 'EMAIL_NOT_VERIFIED');
+    assert.equal(cookieOf(unverified), undefined);
+    assert.equal(await User.exists({ email: normalized }), null);
+    assert.equal((await post('workspace/people', { email: normalized, role: 'member' }, admin)).status, 404);
+    const account = firebaseAccounts.get(normalized);
+    account.verified = true;
+    const created = await post('auth/login', { email, password, role: 'admin' });
+    assert.equal(created.status, 200);
+    const { user } = await created.json();
+    assert.deepEqual(Object.keys(user).sort(), ['email', 'id', 'name']);
+    assert.equal(user.name, name);
+    assert.equal(user.email, normalized);
+    const stored = await User.findOne({ email: normalized }).lean();
+    assert.equal(stored.firebaseUid, account.uid);
+    assert.equal(stored.password, undefined);
     return cookieOf(created);
   };
   const addPerson = (email, role, cookie = admin) => post('workspace/people', { email, role }, cookie);
@@ -96,11 +128,23 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal(missing.status, 404);
   assert.match((await missing.json()).message, /Account doesn't exist/);
   assert.equal(await Workspace.exists({ 'invites.email': memberEmail }), null);
+  const resendEmail = 'resend@example.test';
+  await post('auth/signup', { email: resendEmail, name: 'Resend Example', password });
+  assert.equal((await post('auth/resend-verification', { email: resendEmail, password: 'wrong password' })).status, 401);
+  const resent = await post('auth/resend-verification', { email: resendEmail, password });
+  assert.equal(resent.status, 202);
+  assert.equal(cookieOf(resent), undefined);
+  assert.equal(verificationEmails.filter((email) => email === resendEmail).length, 2);
   const member = await signup(' MEMBER@EXAMPLE.TEST ', 'Project Member');
-  const setupToken = setupLinks.get(memberEmail);
-  assert.equal((await post('auth/complete-signup', { token: setupToken, name: 'Replay', password })).status, 410);
-  assert.equal((await post('auth/signup', { email: memberEmail })).status, 202);
-  assert.equal(setupLinks.get(memberEmail), setupToken);
+  const memberRegistration = { email: memberEmail, name: 'Duplicate', password: 'another long password' };
+  assert.equal((await post('auth/signup', memberRegistration)).status, 202);
+  assert.equal(verificationEmails.filter((email) => email === memberEmail).length, 1);
+  assert.equal((await post('auth/resend-verification', { email: memberEmail, password })).status, 409);
+  assert.equal((await post('auth/login', memberRegistration)).status, 401);
+  const originalMemberUid = firebaseAccounts.get(memberEmail).uid;
+  firebaseAccounts.get(memberEmail).uid = randomUUID();
+  assert.equal((await post('auth/login', { email: memberEmail, password })).status, 401);
+  firebaseAccounts.get(memberEmail).uid = originalMemberUid;
   const newcomer = await (await request('auth/me', { cookie: member })).json();
   assert.equal(newcomer.user.email, memberEmail);
   assert.deepEqual(newcomer.projects, []);
@@ -182,10 +226,14 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal((await request('auth/me', { cookie: admin })).status, 401);
   const account = await User.findOne({ email: adminEmail }).lean();
   assert.ok(await bcrypt.compare(password, account.password));
+  const unrelatedPassword = 'a different password';
+  assert.equal((await post('auth/signup', { email: adminEmail, name: 'Duplicate Admin', password: unrelatedPassword })).status, 202);
+  assert.equal(firebaseAccounts.has(adminEmail), false);
+  const alternate = app.locals.firebaseAuth.register({ email: adminEmail, name: 'Duplicate Admin', password: unrelatedPassword });
+  assert.ok(alternate.idToken);
+  firebaseAccounts.get(adminEmail).verified = true;
+  assert.equal((await post('auth/login', { email: adminEmail, password: unrelatedPassword })).status, 401);
   assert.equal((await post('auth/login', { email: adminEmail, password: 'wrong password' })).status, 401);
   assert.ok(cookieOf(await post('auth/login', { email: adminEmail, password })));
 
-  const expired = makeInvite('expired@example.test', 'member');
-  await SignupRequest.create({ _id: expired.invite.email, digest: expired.invite.digest, requestedAt: new Date(0), expiresAt: new Date(0) });
-  assert.equal((await post('auth/complete-signup', { token: expired.token, name: 'Expired', password })).status, 410);
 });

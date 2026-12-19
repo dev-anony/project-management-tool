@@ -13,7 +13,12 @@ const userSchema = new mongoose.Schema(
     },
     password: {
         type: String,
-        required: true,
+        required() { return !this.firebaseUid; },
+    },
+    firebaseUid: {
+        type: String,
+        unique: true,
+        sparse: true,
     },
     lastLogin: {
         type: Date,

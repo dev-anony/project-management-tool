@@ -1,6 +1,6 @@
 # Laneform API
 
-Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env.example) for local settings. For deployment, use [.env.production.example](.env.production.example) as a template for `.env` or set the variables on your host. Production serves the frontend build by default and requires an HTTPS origin via `WORKSPACE_URL` or Render's `RENDER_EXTERNAL_URL`. See the [deployment guide](../README.md#deploy-on-one-https-origin) and [first-admin setup](../README.md#set-up-access).
+Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env.example) for local settings. For deployment, use [.env.production.example](.env.production.example) as a template for `.env` or set the variables on your host. Production serves the frontend build by default and requires an HTTPS origin via `WORKSPACE_URL` or Render's `RENDER_EXTERNAL_URL`. See the [deployment guide](../README.md#deploy-on-one-https-origin) and [Firebase signup setup](../README.md#enable-firebase-signup).
 
 ## Routes
 
@@ -8,8 +8,8 @@ Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env
 | --- | --- |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Starts or ends a cookie session |
 | `GET /api/auth/me` | Session user and accessible projects |
-| `POST /api/auth/signup` | Request a verification email for a new account |
-| `POST /api/auth/complete-signup` | Redeem the email link and set a password |
+| `POST /api/auth/signup` | Register with Firebase and request email verification |
+| `POST /api/auth/resend-verification` | Resend verification after checking the Firebase account password |
 | `POST /api/auth/accept-invite` | Redeem a legacy or CLI-generated project setup link |
 | `GET /api/projects` | List projects the signed-in user belongs to |
 | `POST /api/projects` | Any signed-in user; create a project and become its admin |
