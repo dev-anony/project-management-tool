@@ -5,7 +5,7 @@ import WorkspaceBoard, { IssueList, WorkspaceSummary } from '../components/Works
 import { CreateProjectDialog, IssueDialog, NameDialog } from '../components/WorkspaceDialogs.jsx'
 import ProjectPeople from '../components/ProjectPeople.jsx'
 import { fetchWorkspace, issueKey, moveIssue, priorities, putWorkspace, types } from '../services/workspaceStore.js'
-import { presentPerson } from '../services/projectApi.js'
+import { apiRequest, presentPerson, roleLabels } from '../services/projectApi.js'
 
 const tabs = [
   { name: 'Board', Icon: Kanban },
@@ -32,6 +32,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState({ type: '', priority: '', assignee: '' })
   const [menu, setMenu] = useState(null)
+  const [profileMembership, setProfileMembership] = useState(null)
   const [dialog, setDialog] = useState(null)
   const [mobileNav, setMobileNav] = useState(false)
   const searchRef = useRef(null)
@@ -69,6 +70,19 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
     })
     return () => controller.abort()
   }, [projectId, reloadKey, onProjectChanged, onAccessChanged])
+
+  useEffect(() => {
+    if (menu !== 'profile' || !projectId) return
+    const controller = new AbortController()
+    apiRequest('projects', { signal: controller.signal }).then(({ projects: memberships }) => {
+      if (!controller.signal.aborted) {
+        setProfileMembership(memberships.find((entry) => entry.id === projectId) ?? null)
+      }
+    }).catch((error) => {
+      if (!controller.signal.aborted && error.status === 401) onAccessChanged()
+    })
+    return () => controller.abort()
+  }, [menu, projectId, onAccessChanged])
 
   useEffect(() => {
     function shortcuts(event) {
@@ -145,6 +159,11 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
   const createIssue = (columnId) => openDialog({ type: 'issue', columnId })
   const closeDialog = () => setDialog(null)
 
+  function toggleProfile() {
+    setProfileMembership(null)
+    setMenu(menu === 'profile' ? null : 'profile')
+  }
+
   async function saveAndClose(next) {
     const problem = await commit(next)
     if (!problem) closeDialog()
@@ -214,8 +233,8 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
             {projectId && role !== 'viewer' && <button type="button" className="button primary top-create" disabled={locked} onClick={() => createIssue()} aria-label="Create issue"><Plus size={17} /><span>Create</span></button>}
             <span className="top-divider" />
             <div className="popover-anchor">
-              <button type="button" className={`avatar profile ${user.tone}`} title={user.name} aria-label={`Account: ${user.name}`} aria-expanded={menu === 'profile'} onClick={() => setMenu(menu === 'profile' ? null : 'profile')}>{user.initials}</button>
-              {menu === 'profile' && <div className="popover profile-popover"><div><strong>{user.name}</strong><span>{user.email}</span></div>{projectId && <button type="button" onClick={() => navigate('For you')}><Sparkles size={16} /> My issues</button>}<button type="button" disabled={busy || signingOut} onClick={onSignOut}><LogOut size={16} /> Sign out</button></div>}
+              <button type="button" className={`avatar profile ${user.tone}`} title={user.name} aria-label={`Account: ${user.name}`} aria-expanded={menu === 'profile'} onClick={toggleProfile}>{user.initials}</button>
+              {menu === 'profile' && <div className="popover profile-popover"><div><strong>{user.name}</strong><span>{roleLabels[profileMembership?.role] ? `${roleLabels[profileMembership.role]} in ${profileMembership.name}` : user.email}</span></div>{projectId && <button type="button" onClick={() => navigate('For you')}><Sparkles size={16} /> My issues</button>}<button type="button" disabled={busy || signingOut} onClick={onSignOut}><LogOut size={16} /> Sign out</button></div>}
             </div>
           </div>
         </div>

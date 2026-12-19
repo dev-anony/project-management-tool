@@ -181,7 +181,10 @@ test('project access, account setup, role enforcement, and board persistence', {
   const adminDirectory = await (await request('projects', { cookie: admin })).json();
   assert.deepEqual(adminDirectory.projects.map(({ id }) => id).sort(), [platform.id, 'studio'].sort());
   const memberDirectory = await (await request('projects', { cookie: member })).json();
-  assert.deepEqual(memberDirectory.projects.map(({ id }) => id).sort(), ['studio', personalProject.id].sort());
+  assert.deepEqual(memberDirectory.projects, [
+    { id: 'studio', key: 'PS', name: 'Test project', role: 'member' },
+    personalProject,
+  ]);
   assert.equal((await request(projectPath, { cookie: member })).status, 403);
   assert.equal((await request(`${projectPath}/people`, { cookie: member })).status, 403);
   const platformUpdate = { ...platformBoard.workspace, nextIssue: 2, issues: [{ ...board.issues[0], title: 'Platform issue' }] };
@@ -213,6 +216,11 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal(snapshot.workspace.issues[0].columnId, 'done');
   assert.equal((await request(`workspace/people/${me.user.id}`, { method: 'DELETE', cookie: admin })).status, 400);
   assert.equal((await request(`workspace/people/${memberData.user.id}`, { method: 'PATCH', body: { role: 'viewer' }, cookie: admin })).status, 204);
+  const updatedDirectory = await (await request('projects', { cookie: member })).json();
+  assert.deepEqual(updatedDirectory.projects, [
+    { id: 'studio', key: 'PS', name: 'Test project', role: 'viewer' },
+    personalProject,
+  ]);
   assert.equal((await put(moved, 3, member)).status, 403);
   assert.equal((await request(`workspace/people/${memberData.user.id}`, { method: 'DELETE', cookie: admin })).status, 204);
   assert.equal((await request('workspace', { cookie: member })).status, 403);
