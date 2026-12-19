@@ -102,8 +102,8 @@
 .board-scroll.is-panning { cursor: grabbing; user-select: none; }
 .board-locked .draggable-issue .issue-open { cursor: pointer; }
 .board-locked .column-drag-surface { cursor: default; }
-.board-track { display: flex; align-items: stretch; gap: 13px; min-height: max(420px, calc(100dvh - 321px)); }
-.board-column { flex: 1 0 219px; min-width: 219px; max-width: 310px; display: flex; flex-direction: column; background: #f3f5f9; border: 1px solid #eef0f5; border-radius: 8px; padding: 0 9px 9px; }
+.board-track { display: flex; align-items: flex-start; gap: 13px; min-height: max(420px, calc(100dvh - 321px)); }
+.board-column { flex: 1 0 219px; min-width: 219px; max-width: 310px; min-height: clamp(280px, calc(100dvh - 365px), 360px); display: flex; flex-direction: column; background: #f3f5f9; border: 1px solid #eef0f5; border-radius: 8px; padding: 0 9px 9px; }
 .board-column.is-over { border-color: #aabcf8; background: #edf2ff; }
 .board-column.sorting-column { z-index: 6; opacity: .88; border-color: #aabcf8; box-shadow: 0 8px 22px #1d2d4f2e; pointer-events: none; }
 .column-header { height: 49px; display: flex; align-items: center; gap: 7px; padding-inline: 4px 0; }
