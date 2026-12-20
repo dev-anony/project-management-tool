@@ -2,8 +2,9 @@ import { useRef, useState } from 'react'
 import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowDown, ArrowUp, Bookmark, Bug, Check, ChevronLeft, ChevronRight, CornerDownRight, Equal, Ellipsis, GripVertical, Plus, SquareCheck, UserRound } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bookmark, Bug, ChevronLeft, ChevronRight, CornerDownRight, Equal, Ellipsis, GripVertical, Plus, SquareCheck, UserRound } from 'lucide-react'
 import { issueKey } from '../services/workspaceStore.js'
+import { localDateKey, summarizeBoard } from '../services/boardInsights.js'
 
 function Avatar({ person }) {
   return person
@@ -210,23 +211,48 @@ export function IssueList({ issues, columns, projectKey, people, onOpen }) {
   ) : <div className="empty-view"><SquareCheck size={24} /><h3>No matching issues</h3></div>
 }
 
-export function WorkspaceSummary({ issues, columns, projectKey, onOpen }) {
-  const done = issues.filter((issue) => columns.some((column) => column.id === issue.columnId && column.tone === 'green')).length
+export function WorkspaceInsights({ issues, columns, people, projectKey, onOpen }) {
+  const today = localDateKey(new Date())
+  const insights = summarizeBoard(issues, columns, people, today)
+  const metrics = [
+    { label: 'Completion', value: `${insights.completionRate}%`, detail: `${insights.completed} of ${insights.total} issues` },
+    { label: 'Open', value: insights.open, detail: 'Not in a done column' },
+    { label: 'Overdue', value: insights.overdue, detail: 'Open issues' },
+    { label: 'Due next 7 days', value: insights.dueSoon, detail: 'Open issues' },
+    { label: 'Unassigned', value: insights.unassigned, detail: 'Open issues' },
+  ]
+  const maxWorkload = Math.max(1, ...insights.workload.map((person) => person.count))
   return (
-    <div className="summary-grid">
-      <section className="summary-section">
-        <div className="summary-heading"><h3>Status breakdown</h3><span>{issues.length} total</span></div>
-        <div className="summary-meter" aria-label={`${done} of ${issues.length} issues complete`} role="img">
-          {columns.map((column) => <span key={column.id} className={`status-dot ${column.tone}`} style={{ flexGrow: issues.filter((issue) => issue.columnId === column.id).length }} />)}
-        </div>
-        <ul className="summary-statuses">{columns.map((column) => <li key={column.id}><span className={`status-dot ${column.tone}`} /><span>{column.name}</span><strong>{issues.filter((issue) => issue.columnId === column.id).length}</strong></li>)}</ul>
-        <div className="summary-complete"><Check size={16} /> {done} complete</div>
-      </section>
-      <section className="summary-section">
-        <div className="summary-heading"><h3>Latest issues</h3></div>
-        <ul className="summary-issues">{[...issues].sort((a, b) => b.number - a.number).slice(0, 5).map((issue) => <li key={issue.id}><button type="button" onClick={() => onOpen(issue.id)}><IssueType type={issue.type} /><span>{issueKey(issue, projectKey)}</span><strong>{issue.title}</strong></button></li>)}</ul>
-        {!issues.length && <p className="muted">No issues yet.</p>}
-      </section>
+    <div className="insights-layout">
+      <div className="insight-metrics">{metrics.map((metric) => <div className="insight-metric" key={metric.label}>
+        <span>{metric.label}</span><strong>{metric.value}</strong><small>{metric.detail}</small>
+      </div>)}</div>
+      <div className="summary-grid">
+        <section className="summary-section">
+          <div className="summary-heading"><h3>Status breakdown</h3><span>{insights.total} total</span></div>
+          <div className="summary-meter" aria-label={`${insights.completed} of ${insights.total} issues complete`} role="img">
+            {insights.status.map((column) => <span key={column.id} className={`status-dot ${column.tone}`} style={{ flexGrow: column.count }} />)}
+          </div>
+          <ul className="summary-statuses">{insights.status.map((column) => <li key={column.id}><span className={`status-dot ${column.tone}`} /><span>{column.name}</span><strong>{column.count}</strong></li>)}</ul>
+        </section>
+        <section className="summary-section">
+          <div className="summary-heading"><h3>Needs attention</h3><span>{insights.attention.length} issues</span></div>
+          <ul className="insight-attention">{insights.attention.slice(0, 8).map((issue) => {
+            const label = issue.dueDate && issue.dueDate < today ? 'Overdue' : issue.dueDate && issue.dueDate <= insights.weekEnd ? 'Due soon' : 'High priority'
+            return <li key={issue.id}><button type="button" onClick={() => onOpen(issue.id)}><span className="table-key">{issueKey(issue, projectKey)}</span><strong>{issue.title}</strong><span className={label === 'Overdue' ? 'danger-text' : 'muted'}>{label}</span></button></li>
+          })}</ul>
+          {!insights.attention.length && <p className="muted">No urgent issues.</p>}
+        </section>
+        <section className="summary-section">
+          <div className="summary-heading"><h3>Open work by assignee</h3><span>{insights.open} open</span></div>
+          <ul className="insight-workload">{insights.workload.map((person) => <li key={person.id || 'unassigned'}><span>{person.name}</span><span className="workload-meter"><span style={{ width: `${person.count / maxWorkload * 100}%` }} /></span><strong>{person.count}</strong></li>)}</ul>
+        </section>
+        <section className="summary-section">
+          <div className="summary-heading"><h3>Latest issues</h3></div>
+          <ul className="summary-issues">{[...issues].sort((a, b) => b.number - a.number).slice(0, 5).map((issue) => <li key={issue.id}><button type="button" onClick={() => onOpen(issue.id)}><IssueType type={issue.type} /><span>{issueKey(issue, projectKey)}</span><strong>{issue.title}</strong></button></li>)}</ul>
+          {!issues.length && <p className="muted">No issues yet.</p>}
+        </section>
+      </div>
     </div>
   )
 }

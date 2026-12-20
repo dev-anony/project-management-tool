@@ -209,17 +209,34 @@
 .table-key { color: var(--muted); white-space: nowrap; }
 .table-person, .table-priority { white-space: nowrap; }
 .empty-view { display: grid; justify-items: center; gap: 10px; color: var(--muted); border-top: 1px solid var(--line); margin: 0 var(--gutter); padding: 42px 10px; }
-.summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; margin: 0 var(--gutter); }
+.insights-layout { margin: 0 var(--gutter); }
+.insight-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-block: 1px solid var(--line); }
+.insight-metric { display: grid; align-content: center; gap: 4px; min-height: 96px; min-width: 0; padding: 12px 16px; border-right: 1px solid var(--line); }
+.insight-metric:first-child { padding-left: 0; }
+.insight-metric:last-child { border-right: 0; }
+.insight-metric > span { color: var(--secondary-ink); font-size: 12px; font-weight: 650; }
+.insight-metric strong { color: var(--ink); font-size: 25px; line-height: 1.1; }
+.insight-metric small { color: var(--muted); font-size: 11px; }
+.summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 30px; }
 .summary-section { border-top: 1px solid var(--line); padding: 16px 0; min-width: 0; }
+.insights-layout .summary-section { border-top: 0; border-bottom: 1px solid var(--line); }
 .summary-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px; }
 .summary-heading h3 { font-size: 15px; font-weight: 700; }
 .summary-heading span { font-size: 12px; color: var(--muted); }
 .summary-meter { height: 10px; display: flex; overflow: hidden; background: var(--surface); }
 .summary-meter .status-dot { width: 0; height: 100%; border-radius: 0; }
 .summary-statuses { margin-top: 10px; }
-.summary-statuses li, .summary-complete { display: flex; align-items: center; gap: 8px; padding: 8px 0; color: var(--muted); border-bottom: 1px solid var(--line); }
+.summary-statuses li { display: flex; align-items: center; gap: 8px; padding: 8px 0; color: var(--muted); border-bottom: 1px solid var(--line); }
 .summary-statuses li strong { margin-left: auto; color: var(--ink); }
-.summary-complete { color: var(--success); border: 0; font-size: 13px; }
+.insight-attention li button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 39px; text-align: left; border-bottom: 1px solid var(--line); font-size: 12px; }
+.insight-attention li button strong { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.insight-attention li button:hover strong { color: var(--primary); }
+.insight-attention li button > span:last-child { font-size: 11px; }
+.insight-workload li { display: grid; grid-template-columns: minmax(88px, 1fr) minmax(60px, 2fr) 26px; align-items: center; gap: 10px; min-height: 35px; font-size: 12px; border-bottom: 1px solid var(--line); }
+.insight-workload li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.insight-workload strong { text-align: right; }
+.workload-meter { display: block; height: 7px; background: var(--surface); }
+.workload-meter > span { display: block; height: 100%; background: var(--primary-fill); }
 .summary-issues li button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .summary-issues li button > span:not(.issue-type) { color: var(--muted); white-space: nowrap; font-size: 12px; }
 .summary-issues li button strong { font-weight: 600; overflow-wrap: anywhere; }
@@ -285,6 +302,8 @@
 
 @media (max-width: 1090px) {
   :root { --sidebar: 184px; --gutter: 23px; }
+  .insight-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .insight-metric:nth-child(3) { border-right: 0; }
 }
 
 @media (max-width: 700px) {
@@ -317,6 +336,11 @@
   .toolbar-actions { gap: 8px; }
   .team-avatars { display: none; }
   .summary-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .insight-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .insight-metric { border-bottom: 1px solid var(--line); }
+  .insight-metric:nth-child(3) { border-right: 1px solid var(--line); }
+  .insight-metric:nth-child(even) { border-right: 0; }
+  .insight-metric:nth-last-child(-n+1) { border-bottom: 0; }
 }
 
 @media (max-width: 360px) {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { arrayMove } from '@dnd-kit/sortable'
 import { ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Command, Ellipsis, Kanban, LayoutGrid, List, LogOut, Menu, Palette, Plus, Search, SlidersHorizontal, Sparkles, Users, X } from 'lucide-react'
-import WorkspaceBoard, { IssueList, WorkspaceSummary } from '../components/WorkspaceBoard.jsx'
+import WorkspaceBoard, { IssueList, WorkspaceInsights } from '../components/WorkspaceBoard.jsx'
 import { BackgroundDialog, CreateProjectDialog, IssueDialog, NameDialog } from '../components/WorkspaceDialogs.jsx'
 import ProjectPeople from '../components/ProjectPeople.jsx'
 import MyWork from '../components/MyWork.jsx'
@@ -14,7 +14,7 @@ import { projectBackground } from '../services/projectBackground.js'
 const tabs = [
   { name: 'Board', Icon: Kanban },
   { name: 'List', Icon: List },
-  { name: 'Summary', Icon: ChartNoAxesColumnIncreasing },
+  { name: 'Insights', Icon: ChartNoAxesColumnIncreasing },
   { name: 'People', Icon: Users },
 ]
 
@@ -376,7 +376,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
         {missingIssue && <div className="storage-warning" role="status">This issue is no longer available. <button className="text-button" type="button" onClick={onInitialIssueHandled}>Dismiss</button></div>}
         {isPersonal ? <MyWork query={query} onOpen={openProjectIssue} onAccessChanged={onAccessChanged} disabled={busy || signingOut} /> : !projectId ? <div className="empty-view"><LayoutGrid size={24} /><h2>No projects yet</h2><button type="button" className="button primary" onClick={() => openDialog({ type: 'createProject' })}><Plus size={16} /> Create project</button></div> : isPeople ? <ProjectPeople projectId={projectId} userId={user.id} onChange={refresh} onAccessChanged={onAccessChanged} /> : <div className="view-content">
           <div className="view-toolbar">
-            <div className="view-heading"><h2>{view === 'Board' ? 'Project board' : view === 'List' ? 'All issues' : 'Project summary'}</h2><span className="view-count">{visibleIssues.length} {visibleIssues.length === 1 ? 'issue' : 'issues'}</span></div>
+            <div className="view-heading"><h2>{view === 'Board' ? 'Project board' : view === 'List' ? 'All issues' : 'Board insights'}</h2><span className="view-count">{visibleIssues.length} {visibleIssues.length === 1 ? 'issue' : 'issues'}</span></div>
             <div className="toolbar-actions">
               <div className="team-avatars" aria-label="Project team">{people.slice(0, 5).map((person) => <button key={person.id} type="button" className={`avatar ${person.tone}`} title={`Filter by ${person.name}`} aria-label={`Filter by ${person.name}`} aria-pressed={filters.assignee === person.id} onClick={() => setFilters({ ...filters, assignee: filters.assignee === person.id ? '' : person.id })}>{person.initials}</button>)}</div>
               <div className="popover-anchor">
@@ -392,7 +392,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
             </div>
           </div>
           {connection.message && <div className="storage-warning" role="status">{connection.message} {['offline', 'conflict'].includes(connection.state) && <button type="button" className="text-button" onClick={refresh}>Reload server board</button>}</div>}
-          {workspace && (view === 'Board' ? <WorkspaceBoard columns={columns} issues={visibleIssues} allIssues={issues} projectKey={projectKey} people={people} canManage={canManage} locked={locked} onOpen={openIssue} onCreate={role === 'viewer' ? undefined : createIssue} onMove={moveBoardIssue} onReorderColumn={reorderColumn} onDragChange={trackDrag} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Summary' ? <WorkspaceSummary columns={columns} issues={visibleIssues} projectKey={projectKey} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} projectKey={projectKey} people={people} onOpen={openIssue} />)}
+          {workspace && (view === 'Board' ? <WorkspaceBoard columns={columns} issues={visibleIssues} allIssues={issues} projectKey={projectKey} people={people} canManage={canManage} locked={locked} onOpen={openIssue} onCreate={role === 'viewer' ? undefined : createIssue} onMove={moveBoardIssue} onReorderColumn={reorderColumn} onDragChange={trackDrag} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Insights' ? <WorkspaceInsights columns={columns} issues={visibleIssues} people={people} projectKey={projectKey} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} projectKey={projectKey} people={people} onOpen={openIssue} />)}
         </div>}
       </main>
       {dialog?.type === 'createProject' && <CreateProjectDialog onClose={closeDialog} onCreated={onProjectCreated} onAccessChanged={onAccessChanged} />}
