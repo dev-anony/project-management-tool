@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MessageSquare, Send } from 'lucide-react'
+import { AtSign, MessageSquare, Send, X } from 'lucide-react'
 import { apiRequest } from '../services/projectApi.js'
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -11,12 +11,13 @@ function showChange({ field, from, to }) {
   return `${field}: ${from || 'None'} → ${to || 'None'}`
 }
 
-export default function IssueActivity({ projectId, issueId, commentRevision, boardRevision, canComment }) {
+export default function IssueActivity({ projectId, issueId, commentRevision, boardRevision, canComment, people, userId }) {
   const [activity, setActivity] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [retry, setRetry] = useState(0)
   const [limit, setLimit] = useState(pageSize)
   const [draft, setDraft] = useState('')
+  const [mentionIds, setMentionIds] = useState([])
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
   const path = `projects/${projectId}/issues/${issueId}`
@@ -40,8 +41,9 @@ export default function IssueActivity({ projectId, issueId, commentRevision, boa
     setSending(true)
     setSendError('')
     try {
-      await apiRequest(`${path}/comments`, { method: 'POST', body: { body } })
+      await apiRequest(`${path}/comments`, { method: 'POST', body: { body, mentions: mentionIds } })
       setDraft('')
+      setMentionIds([])
       setRetry((value) => value + 1)
     } catch (problem) {
       setSendError(problem.message)
@@ -54,6 +56,17 @@ export default function IssueActivity({ projectId, issueId, commentRevision, boa
     <h3 id="issue-activity-heading"><MessageSquare size={16} aria-hidden="true" /> Activity</h3>
     {canComment && <form className="issue-comment-form" onSubmit={postComment}>
       <label className="field">Comment<textarea rows={2} maxLength={2000} value={draft} onChange={(event) => setDraft(event.target.value)} disabled={sending} /></label>
+      {people.some((person) => person.id !== userId) && <label className="issue-mention-picker">
+        <AtSign size={15} aria-hidden="true" />
+        <select aria-label="Mention a teammate" value="" disabled={sending || mentionIds.length >= 8} onChange={(event) => setMentionIds([...mentionIds, event.target.value])}>
+          <option value="" disabled>Mention a teammate</option>
+          {people.filter((person) => person.id !== userId && !mentionIds.includes(person.id)).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+        </select>
+      </label>}
+      {!!mentionIds.length && <ul className="issue-mentions" aria-label="Mentioned teammates">{mentionIds.map((id) => {
+        const name = people.find((person) => person.id === id)?.name ?? 'Teammate'
+        return <li key={id}><button type="button" disabled={sending} className="text-button" aria-label={`Remove mention of ${name}`} onClick={() => setMentionIds(mentionIds.filter((value) => value !== id))}>@{name} <X size={13} /></button></li>
+      })}</ul>}
       {sendError && <p className="field-error" role="alert">{sendError}</p>}
       <button className="button secondary" disabled={sending || !draft.trim()} type="submit"><Send size={14} /> {sending ? 'Posting...' : 'Post comment'}</button>
     </form>}
@@ -64,6 +77,7 @@ export default function IssueActivity({ projectId, issueId, commentRevision, boa
       {activity.entries.map((entry) => <li key={entry.id}>
         <div className="issue-activity-meta"><strong>{entry.authorName}</strong><time dateTime={entry.createdAt}>{dateTime.format(new Date(entry.createdAt))}</time></div>
         {entry.body ? <p className="issue-comment-text">{entry.body}</p> : <ul>{entry.changes.map((change) => <li key={change.field}>{showChange(change)}</li>)}</ul>}
+        {!!entry.mentions?.length && <p className="issue-comment-mentions">{entry.mentions.map((name) => `@${name}`).join(', ')}</p>}
       </li>)}
     </ol>}
     {activity?.hasMore && <button type="button" className="text-button" onClick={() => setLimit((value) => value + pageSize)}>Show older activity</button>}

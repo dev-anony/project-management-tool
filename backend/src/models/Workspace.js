@@ -59,10 +59,20 @@ const issueRecord = {
   authorName: { type: String, required: true },
   createdAt: { type: Date, required: true },
 };
-const issueComment = new Schema({ ...issueRecord, body: { type: String, required: true, maxlength: 2000 } });
+const issueComment = new Schema({
+  ...issueRecord,
+  body: { type: String, required: true, maxlength: 2000 },
+  mentions: [{ _id: false, userId: Schema.Types.ObjectId, name: String }],
+});
 const issueActivity = new Schema({
   ...issueRecord,
   changes: [{ _id: false, field: String, from: String, to: String }],
+});
+const notification = new Schema({
+  ...issueRecord,
+  recipientId: { type: Schema.Types.ObjectId, required: true },
+  kind: { type: String, required: true, enum: ['assignment', 'mention'] },
+  readAt: { type: Date, default: null },
 });
 
 const workspaceSchema = new Schema({
@@ -73,6 +83,7 @@ const workspaceSchema = new Schema({
   commentRevision: { type: Number, default: 0 },
   issueComments: { type: [issueComment], select: false },
   issueActivity: { type: [issueActivity], select: false },
+  notifications: { type: [notification], select: false },
   members: [{ _id: false, userId: { type: Schema.Types.ObjectId, required: true }, role: { type: String, enum: projectRoles, required: true } }],
   invites: [{
     _id: false,

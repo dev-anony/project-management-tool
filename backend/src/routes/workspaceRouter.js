@@ -5,6 +5,7 @@ import issueActivityRouter from './issueActivityRouter.js';
 import { requireSession } from '../utils/projectAuth.js';
 import { publishProjectRevision, streamProject } from '../utils/projectEvents.js';
 import { projectActivityLimit, recordIssueChanges } from '../utils/issueActivity.js';
+import { appendNotifications, assignmentNotifications } from '../utils/notifications.js';
 
 const router = express.Router({ mergeParams: true });
 const member = (project, req) => project?.members?.find((entry) => entry.userId.equals(req.user._id));
@@ -76,6 +77,7 @@ router.put('/', async (req, res) => {
     // Persist the history and board in the same revision-checked write.
     const update = { $set: { revision: candidate.revision, workspace: next } };
     if (activity.length) update.$push = { issueActivity: { $each: activity, $slice: -projectActivityLimit } };
+    appendNotifications(update, assignmentNotifications(project.workspace, next, req.user, members));
     const saved = await Workspace.findOneAndUpdate({ _id: req.projectId, revision, members: { $elemMatch: access } },
       update, { returnDocument: 'after' }).select('workspace revision').lean();
 

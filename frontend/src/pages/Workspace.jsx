@@ -5,6 +5,7 @@ import WorkspaceBoard, { IssueList, WorkspaceSummary } from '../components/Works
 import { CreateProjectDialog, IssueDialog, NameDialog } from '../components/WorkspaceDialogs.jsx'
 import ProjectPeople from '../components/ProjectPeople.jsx'
 import MyWork from '../components/MyWork.jsx'
+import NotificationInbox from '../components/NotificationInbox.jsx'
 import { fetchWorkspace, issueKey, moveIssue, priorities, putWorkspace, types } from '../services/workspaceStore.js'
 import { apiRequest, presentPerson, roleLabels } from '../services/projectApi.js'
 
@@ -230,7 +231,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
   const createIssue = (columnId) => openDialog({ type: 'issue', columnId })
   const closeDialog = () => { setDialog(null); onInitialIssueHandled() }
 
-  function openAssignedIssue(id, issueId) {
+  function openProjectIssue(id, issueId) {
     if (id === projectId && issues.some((issue) => issue.id === issueId)) {
       navigate('Board')
       openIssue(issueId)
@@ -313,6 +314,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
           </div>
           <div className="topbar-actions">
             {projectId && role !== 'viewer' && <button type="button" className="button primary top-create" disabled={locked} onClick={() => createIssue()} aria-label="Create issue"><Plus size={17} /><span>Create</span></button>}
+            <NotificationInbox open={menu === 'notifications'} onToggle={() => setMenu(menu === 'notifications' ? null : 'notifications')} onOpenIssue={openProjectIssue} disabled={busy || signingOut} />
             <span className="top-divider" />
             <div className="popover-anchor">
               <button type="button" className={`avatar profile ${user.tone}`} title={user.name} aria-label={`Account: ${user.name}`} aria-expanded={menu === 'profile'} onClick={toggleProfile}>{user.initials}</button>
@@ -352,7 +354,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
 
         {sessionError && <div className="storage-warning" role="alert">{sessionError}</div>}
         {missingIssue && <div className="storage-warning" role="status">This issue is no longer available. <button className="text-button" type="button" onClick={onInitialIssueHandled}>Dismiss</button></div>}
-        {isPersonal ? <MyWork query={query} onOpen={openAssignedIssue} onAccessChanged={onAccessChanged} disabled={busy || signingOut} /> : !projectId ? <div className="empty-view"><LayoutGrid size={24} /><h2>No projects yet</h2><button type="button" className="button primary" onClick={() => openDialog({ type: 'createProject' })}><Plus size={16} /> Create project</button></div> : isPeople ? <ProjectPeople projectId={projectId} userId={user.id} onChange={refresh} onAccessChanged={onAccessChanged} /> : <div className="view-content">
+        {isPersonal ? <MyWork query={query} onOpen={openProjectIssue} onAccessChanged={onAccessChanged} disabled={busy || signingOut} /> : !projectId ? <div className="empty-view"><LayoutGrid size={24} /><h2>No projects yet</h2><button type="button" className="button primary" onClick={() => openDialog({ type: 'createProject' })}><Plus size={16} /> Create project</button></div> : isPeople ? <ProjectPeople projectId={projectId} userId={user.id} onChange={refresh} onAccessChanged={onAccessChanged} /> : <div className="view-content">
           <div className="view-toolbar">
             <div className="view-heading"><h2>{view === 'Board' ? 'Project board' : view === 'List' ? 'All issues' : 'Project summary'}</h2><span className="view-count">{visibleIssues.length} {visibleIssues.length === 1 ? 'issue' : 'issues'}</span></div>
             <div className="toolbar-actions">
@@ -374,7 +376,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
         </div>}
       </main>
       {dialog?.type === 'createProject' && <CreateProjectDialog onClose={closeDialog} onCreated={onProjectCreated} onAccessChanged={onAccessChanged} />}
-      {activeDialog?.type === 'issue' && <IssueDialog issue={issues.find((issue) => issue.id === activeDialog.id)} projectId={projectId} projectKey={projectKey} columnId={activeDialog.columnId} columns={columns} people={people} busy={busy} locked={locked} commentRevision={commentRevision} boardRevision={announcedRevision} canComment={role === 'admin' || role === 'member'} onClose={closeDialog} onSave={saveIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
+      {activeDialog?.type === 'issue' && <IssueDialog issue={issues.find((issue) => issue.id === activeDialog.id)} projectId={projectId} projectKey={projectKey} columnId={activeDialog.columnId} columns={columns} people={people} userId={user.id} busy={busy} locked={locked} commentRevision={commentRevision} boardRevision={announcedRevision} canComment={role === 'admin' || role === 'member'} onClose={closeDialog} onSave={saveIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
       {(dialog?.type === 'addColumn' || dialog?.type === 'renameColumn') && <NameDialog title={dialog.id ? 'Rename column' : 'Add column'} label="Column name" value={columns.find((column) => column.id === dialog.id)?.name} busy={busy} locked={locked} onClose={closeDialog} onSave={saveColumn} />}
       {dialog?.type === 'renameProject' && <NameDialog title="Rename project" label="Project name" value={name} busy={busy} locked={locked} onClose={closeDialog} onSave={(value) => saveAndClose({ ...workspace, name: value })} />}
     </div>

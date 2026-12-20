@@ -169,6 +169,21 @@
 .popover button:disabled { opacity: .45; }
 .profile-popover > div { display: grid; padding: 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .profile-popover > div span { color: var(--muted); font-size: 12px; }
+.notification-button { position: relative; }
+.notification-count { position: absolute; top: 0; right: 0; min-width: 15px; border-radius: 7px; background: var(--primary); color: white; padding: 2px 3px; font-size: 9px; }
+.notification-inbox { width: min(350px, calc(100vw - 82px)); padding: 0; overflow-wrap: anywhere; }
+.notification-inbox header { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.notification-inbox h2 { font-size: 14px; font-weight: 700; }
+.notification-inbox header button:disabled { opacity: .45; }
+.notification-state { padding: 12px; }
+.notification-list { max-height: min(410px, 65dvh); overflow: auto; }
+.notification-row { width: 100%; display: grid; grid-template-columns: 8px minmax(0, 1fr) 14px; align-items: start; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.notification-row:hover, .notification-unread { background: #f3f6ff; }
+.notification-dot { width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; }
+.notification-unread .notification-dot { background: var(--primary); }
+.notification-details { display: grid; gap: 3px; font-size: 12px; }
+.notification-details strong { font-weight: 650; }
+.notification-details time { color: var(--muted); font-size: 11px; }
 .filter-popover { padding: 12px; width: 220px; }
 .filter-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .filter-popover .field { margin-bottom: 10px; }
@@ -232,6 +247,11 @@
 .issue-activity-meta { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 10px; }
 .issue-activity-meta time { color: var(--muted); font-size: 11px; }
 .issue-comment-text { white-space: pre-wrap; }
+.issue-mention-picker { display: flex; align-items: center; gap: 5px; color: var(--primary); font-size: 12px; }
+.issue-mention-picker select { min-width: 0; max-width: 100%; }
+.issue-mentions { display: flex; flex-wrap: wrap; gap: 8px; }
+.issue-mentions button { display: inline-flex; align-items: center; gap: 3px; text-align: left; overflow-wrap: anywhere; }
+.issue-comment-mentions { color: var(--primary); font-size: 12px; }
 .issue-activity-list ul { color: var(--muted); }
 
 @media (max-width: 1090px) {

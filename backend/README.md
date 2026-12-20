@@ -13,6 +13,8 @@ Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env
 | `POST /api/auth/accept-invite` | Redeem a legacy or CLI-generated project setup link |
 | `GET /api/projects` | List projects the signed-in user belongs to |
 | `GET /api/projects/mine` | List issues assigned to the signed-in user across projects they can access |
+| `GET /api/notifications` | List the signed-in user's recent notifications and unread count |
+| `POST /api/notifications/:projectId/:notificationId/read`, `POST /api/notifications/read-all` | Mark your own notifications as read |
 | `POST /api/projects` | Any signed-in user; create a project and become its admin |
 | `GET /api/projects/:projectId` | Project members |
 | `GET /api/projects/:projectId/events` | Project members; server-sent revision updates |
@@ -30,5 +32,7 @@ Browser writes carry `X-Stride-Request: 1` and use the same origin as the fronte
 Live updates use same-origin Server-Sent Events. The stream sends revision numbers only; clients fetch the latest authorized snapshot after a change. Notifications are immediate within one server instance. If deployed across multiple instances, the heartbeat checks MongoDB for missed updates every 15 seconds. Configure any reverse proxy to stream this route without buffering.
 
 Issue history starts with changes made after the feature ships. To keep project documents bounded, Laneform retains the newest 500 history entries per project and accepts up to 1,000 comments per project. Comment updates have a separate revision from board saves.
+
+In-app notifications are created atomically with successful assignments to other project members and explicit comment mentions. Each project retains its newest 500 notifications; the inbox shows the latest 50 visible to the signed-in recipient. Notifications for deleted tickets or inaccessible projects are omitted.
 
 `npm test` runs schema tests. Set `WORKSPACE_TEST_MONGO_URI` to a local MongoDB URI to also run authentication, authorization, and persistence tests in an isolated database.

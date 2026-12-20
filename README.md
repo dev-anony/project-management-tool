@@ -15,6 +15,7 @@ An open-source trello/JIRA alternative for streamlining the product development 
 - Kanban board, issue list, project summary, and cross-project My Work
 - Live board updates after saved changes, without refreshing the page
 - Ticket comments and recent activity history
+- Private in-app notifications for assignments and comment mentions
 - MongoDB persistence for issues, columns, and project membership
 
 ## Getting Started

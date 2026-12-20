@@ -24,7 +24,7 @@ function Modal({ title, kicker, onClose, busy, children }) {
   )
 }
 
-export function IssueDialog({ issue, projectId, projectKey, columnId, columns, people, onClose, onSave, onDelete, busy, locked, commentRevision, boardRevision, canComment }) {
+export function IssueDialog({ issue, projectId, projectKey, columnId, columns, people, userId, onClose, onSave, onDelete, busy, locked, commentRevision, boardRevision, canComment }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
   if (confirmDelete) return (
@@ -61,7 +61,7 @@ export function IssueDialog({ issue, projectId, projectKey, columnId, columns, p
           {(!locked || busy) && <button type="submit" className="button primary" disabled={locked}>{busy ? 'Saving...' : issue ? 'Save changes' : 'Create issue'}</button>}
         </footer>
       </form>
-      {issue && <IssueActivity projectId={projectId} issueId={issue.id} commentRevision={commentRevision} boardRevision={boardRevision} canComment={canComment} />}
+      {issue && <IssueActivity projectId={projectId} issueId={issue.id} commentRevision={commentRevision} boardRevision={boardRevision} canComment={canComment} people={people} userId={userId} />}
     </Modal>
   )
 }
