@@ -51,7 +51,7 @@ router.post('/:issueId/comments', async (req, res) => {
     return res.status(400).json({ message: 'Choose up to eight project members to mention.' });
   }
   const mentionIds = [...new Set(requestedMentions)].filter((id) => id !== String(req.user._id));
-  const membership = { _id: req.projectId, members: { $elemMatch: { userId: req.user._id, role: { $in: ['admin', 'member'] } } } };
+  const membership = { _id: req.projectId, archivedAt: null, members: { $elemMatch: { userId: req.user._id, role: { $in: ['admin', 'member'] } } } };
   const project = await Workspace.findOne(membership).select('members.userId workspace.issues.id workspace.issues.number').lean();
   if (!project) return res.status(403).json({ message: 'Only project admins and members can post comments.' });
   const issue = project.workspace.issues.find((candidate) => candidate.id === issueId);

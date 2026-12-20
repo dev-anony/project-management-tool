@@ -112,8 +112,8 @@ function App() {
     selectProject(project.id)
   }
 
-  const projectChanged = useCallback((id, name, role) => {
-    setSession((current) => current && ({ ...current, projects: current.projects.map((project) => project.id === id ? { ...project, name, role } : project) }))
+  const projectChanged = useCallback((id, name, role, archived) => {
+    setSession((current) => current && ({ ...current, projects: current.projects.map((project) => project.id === id ? { ...project, name, role, archived: archived ?? project.archived } : project) }))
   }, [])
 
   async function signOut() {
@@ -136,7 +136,7 @@ function App() {
   if (session === undefined) return <AccessPanel title="Connecting to Laneform"><p className="muted" role="status">Checking your session...</p></AccessPanel>
   if (!session && error) return <AccessPanel title="Unable to connect"><p role="alert" className="field-error">{error}</p><button className="button secondary" onClick={refreshSession}>Try again</button></AccessPanel>
   if (!session) return <AccountForm key={accountMode} mode={accountMode} onSuccess={refreshSession} onReset={() => setAccountMode('reset')} onSwitch={() => setAccountMode((current) => current === 'login' ? 'signup' : 'login')} />
-  const project = session.projects.find((entry) => entry.id === activeProjectId) ?? session.projects[0]
+  const project = session.projects.find((entry) => entry.id === activeProjectId) ?? session.projects.find((entry) => !entry.archived) ?? session.projects[0]
   return <Workspace key={`${session.user.id}:${project?.id ?? ''}`} user={presentPerson(session.user)} project={project} projects={session.projects} initialIssueId={incomingIssue?.projectId === project?.id ? incomingIssue?.issueId : undefined} onInitialIssueHandled={clearIncomingIssue} onProjectSelect={selectProject} onProjectCreated={projectCreated} onProjectChanged={projectChanged} onAccessChanged={refreshSession} onSignOut={signOut} signingOut={signingOut} sessionError={error} />
 }
 

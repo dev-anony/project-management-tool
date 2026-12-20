@@ -44,6 +44,8 @@
 .nav-item { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; min-height: 38px; padding: 7px 10px; color: var(--secondary-ink); font-weight: 550; }
 .nav-item:hover { background: var(--hover); }
 .nav-item.selected { background: var(--accent-surface); color: var(--primary); font-weight: 700; box-shadow: inset 3px 0 var(--primary); }
+.archived-label { margin-top: 24px; }
+.archived-nav { color: var(--muted); }
 .nav-item > span:not(.project-mark) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nav-chevron { margin-left: auto; flex: none; }
 .project-mark { width: 42px; height: 42px; display: grid; flex: none; place-items: center; background: var(--accent-surface); color: var(--primary); border: 1px solid var(--accent-line); }
@@ -196,6 +198,7 @@
 .text-button { color: var(--primary); font-weight: 650; font-size: 12px; }
 .filter-done { width: 100%; margin-top: 2px; }
 .storage-warning { color: var(--warning); margin: 0 var(--gutter) 10px; font-size: 13px; }
+.archive-banner { display: flex; align-items: center; gap: 8px; padding: 10px var(--gutter); border-block: 1px solid var(--line); background: var(--warning-surface); color: var(--secondary-ink); font-size: 12px; font-weight: 650; }
 
 .list-scroll { overflow-x: auto; margin: 0 var(--gutter); }
 .issue-table { width: 100%; min-width: 650px; text-align: left; border-collapse: collapse; }

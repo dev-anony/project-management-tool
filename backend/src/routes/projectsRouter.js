@@ -1,7 +1,8 @@
 import express from 'express';
 import { randomUUID } from 'node:crypto';
-import Workspace, { projectKeyPattern } from '../models/Workspace.js';
+import Workspace, { primaryProjectId, projectKeyPattern } from '../models/Workspace.js';
 import { requireSession } from '../utils/projectAuth.js';
+import { publishProjectRevision } from '../utils/projectEvents.js';
 import { defaultColumns, describeProject, listProjects } from '../utils/projectDirectory.js';
 import workspaceRouter from './workspaceRouter.js';
 
@@ -14,7 +15,7 @@ router.get('/', requireSession, async (req, res) => {
 router.get('/mine', requireSession, async (req, res) => {
   const assigned = String(req.user._id);
   const projects = await Workspace.aggregate([
-    { $match: { 'members.userId': req.user._id, 'workspace.issues.assignee': assigned } },
+    { $match: { archivedAt: null, 'members.userId': req.user._id, 'workspace.issues.assignee': assigned } },
     { $project: {
       key: 1, name: '$workspace.name', columns: '$workspace.columns',
       issues: { $filter: { input: '$workspace.issues', cond: { $eq: ['$$this.assignee', assigned] } } },
@@ -50,6 +51,20 @@ router.post('/', requireSession, express.json({ limit: '8kb' }), async (req, res
     if (error.code === 11000 && error.keyPattern?.key) return res.status(409).json({ message: 'That project key is already in use.' });
     throw error;
   }
+});
+
+router.patch('/:projectId/archive', requireSession, express.json({ limit: '1kb' }), async (req, res) => {
+  const { projectId } = req.params;
+  const { archived } = req.body ?? {};
+  if (typeof archived !== 'boolean' || (projectId !== primaryProjectId && !/^[a-f0-9-]{36}$/.test(projectId))) {
+    return res.status(400).json({ message: 'Choose a valid project and archive state.' });
+  }
+  const project = await Workspace.findOneAndUpdate({ _id: projectId, members: { $elemMatch: { userId: req.user._id, role: 'admin' } } },
+    { $set: { archivedAt: archived ? new Date() : null }, $inc: { revision: 1 } },
+    { returnDocument: 'after' }).select('revision archivedAt').lean();
+  if (!project) return res.status(403).json({ message: 'Only project admins can archive or restore a project.' });
+  publishProjectRevision(projectId, project.revision);
+  return res.json({ archived: Boolean(project.archivedAt) });
 });
 
 router.use('/:projectId', workspaceRouter);

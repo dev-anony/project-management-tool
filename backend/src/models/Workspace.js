@@ -94,6 +94,7 @@ const notification = new Schema({
 const workspaceSchema = new Schema({
   _id: String,
   key: { type: String, match: projectKeyPattern, unique: true, sparse: true },
+  archivedAt: { type: Date, default: null },
   revision: positiveInteger,
   workspace: { type: boardSchema, required: true },
   commentRevision: { type: Number, default: 0 },

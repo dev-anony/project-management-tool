@@ -6,7 +6,7 @@ function RoleOptions() {
   return Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)
 }
 
-export default function ProjectPeople({ projectId, userId, onChange, onAccessChanged }) {
+export default function ProjectPeople({ projectId, userId, disabled, onChange, onAccessChanged }) {
   const [directory, setDirectory] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -53,9 +53,9 @@ export default function ProjectPeople({ projectId, userId, onChange, onAccessCha
       form.reset()
       setAddedEmail(result.data.email)
     }}>
-      <label className="field">Email address<input name="email" type="email" maxLength={254} required placeholder="name@example.com" disabled={busy} /></label>
-      <label className="field">Role<select name="role" defaultValue="member" disabled={busy}><RoleOptions /></select></label>
-      <button className="button primary" type="submit" disabled={busy}><UserPlus size={16} /> Add person</button>
+      <label className="field">Email address<input name="email" type="email" maxLength={254} required placeholder="name@example.com" disabled={busy || disabled} /></label>
+      <label className="field">Role<select name="role" defaultValue="member" disabled={busy || disabled}><RoleOptions /></select></label>
+      <button className="button primary" type="submit" disabled={busy || disabled}><UserPlus size={16} /> Add person</button>
     </form>
     {error && <div role="alert" className="field-error">{error} <button className="text-button" onClick={() => { setError(''); setReload((value) => value + 1) }}>Refresh</button></div>}
     {addedEmail && <div className="people-status" role="status">
@@ -68,14 +68,14 @@ export default function ProjectPeople({ projectId, userId, onChange, onAccessCha
       return <div className="person-row" key={person.id}>
         <div className="person-details"><span className={`avatar ${person.tone}`}>{person.initials}</span><div><strong>{person.name}{person.id === userId ? ' (you)' : ''}</strong><span>{person.email}</span></div></div>
         {person.id === userId ? <span className="person-role">{roleLabels[person.role]}</span> : <>
-          <label className="field"><select aria-label={`Role for ${person.name}`} value={person.role} disabled={busy} onChange={(event) => change(`/${person.id}`, 'PATCH', { role: event.target.value })}><RoleOptions /></select></label>
-          {confirm === person.id ? <><button type="button" className="button danger" disabled={busy} onClick={async () => { if ((await change(`/${person.id}`, 'DELETE')).ok) setConfirm(null) }}>Remove access</button><button className="icon-button" disabled={busy} aria-label="Cancel removal" onClick={() => setConfirm(null)}><X size={16} /></button></> : <button className="icon-button" disabled={busy} title="Remove access" aria-label={`Remove ${person.name}`} onClick={() => setConfirm(person.id)}><UserMinus size={16} /></button>}
+          <label className="field"><select aria-label={`Role for ${person.name}`} value={person.role} disabled={busy || disabled} onChange={(event) => change(`/${person.id}`, 'PATCH', { role: event.target.value })}><RoleOptions /></select></label>
+          {confirm === person.id ? <><button type="button" className="button danger" disabled={busy || disabled} onClick={async () => { if ((await change(`/${person.id}`, 'DELETE')).ok) setConfirm(null) }}>Remove access</button><button className="icon-button" disabled={busy} aria-label="Cancel removal" onClick={() => setConfirm(null)}><X size={16} /></button></> : <button className="icon-button" disabled={busy || disabled} title="Remove access" aria-label={`Remove ${person.name}`} onClick={() => setConfirm(person.id)}><UserMinus size={16} /></button>}
         </>}
       </div>
     })}
     {directory?.invites.length > 0 && <div className="pending-people"><h3>Pending invitations</h3>{directory.invites.map((invitation) => <div className="person-row" key={invitation.email}>
       <div className="person-details"><div><strong>{invitation.email}</strong><span>{roleLabels[invitation.role]} · Expires {new Date(invitation.expiresAt).toLocaleDateString()}</span></div></div>
-      <button type="button" className="button secondary" disabled={busy} onClick={() => change('/invite', 'DELETE', { email: invitation.email })}>Revoke</button>
+      <button type="button" className="button secondary" disabled={busy || disabled} onClick={() => change('/invite', 'DELETE', { email: invitation.email })}>Revoke</button>
     </div>)}</div>}
   </section>
 }

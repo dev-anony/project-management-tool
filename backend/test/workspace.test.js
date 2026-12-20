@@ -15,6 +15,7 @@ import projectsRouter from '../src/routes/projectsRouter.js';
 import notificationsRouter from '../src/routes/notificationsRouter.js';
 import { browserWrites, makeInvite } from '../src/utils/projectAuth.js';
 import { recordIssueChanges } from '../src/utils/issueActivity.js';
+import { describeProject } from '../src/utils/projectDirectory.js';
 
 const board = {
   name: 'Test project',
@@ -44,6 +45,12 @@ test('validates board structure and issue references', async () => {
   const changed = { ...withSubtask, issues: [{ ...parent, checklist: [{ ...parent.checklist[0], done: true }] }, child] };
   const activity = await recordIssueChanges(withSubtask, changed, 'Tester');
   assert.deepEqual(activity.map((entry) => entry.changes.map((change) => change.field)), [['Checklist']]);
+});
+
+test('describes archived projects without losing their membership role', () => {
+  const project = { _id: 'studio', key: 'PS', workspace: { name: 'Test project' }, archivedAt: new Date() };
+  assert.deepEqual(describeProject(project, 'member'), { id: 'studio', key: 'PS', name: 'Test project', role: 'member', archived: true });
+  assert.equal(describeProject({ ...project, archivedAt: null }, 'viewer').archived, false);
 });
 
 const mongoUri = process.env.WORKSPACE_TEST_MONGO_URI;
@@ -127,7 +134,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.match(owner.headers.getSetCookie().at(-1), /HttpOnly; SameSite=Strict/i);
   assert.equal((await accept(token, 'Replay')).status, 410);
   const me = await (await request('auth/me', { cookie: admin })).json();
-  assert.deepEqual(me.projects, [{ id: 'studio', key: 'PS', name: 'Test project', role: 'admin' }]);
+  assert.deepEqual(me.projects, [{ id: 'studio', key: 'PS', name: 'Test project', role: 'admin', archived: false }]);
   assert.equal(me.canCreateProjects, true);
   assert.equal((await request('auth/logout', { method: 'POST', cookie: admin, guard: false })).status, 403);
   assert.equal((await post('auth/signup', { email: memberEmail, name: 'New Account', password })).status, 503);
@@ -237,7 +244,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.deepEqual(adminDirectory.projects.map(({ id }) => id).sort(), [platform.id, 'studio'].sort());
   const memberDirectory = await (await request('projects', { cookie: member })).json();
   assert.deepEqual(memberDirectory.projects, [
-    { id: 'studio', key: 'PS', name: 'Test project', role: 'member' },
+    { id: 'studio', key: 'PS', name: 'Test project', role: 'member', archived: false },
     personalProject,
   ]);
   assert.equal((await request(projectPath, { cookie: member })).status, 403);
@@ -371,7 +378,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal((await request(`workspace/people/${memberData.user.id}`, { method: 'PATCH', body: { role: 'viewer' }, cookie: admin })).status, 204);
   const updatedDirectory = await (await request('projects', { cookie: member })).json();
   assert.deepEqual(updatedDirectory.projects, [
-    { id: 'studio', key: 'PS', name: 'Test project', role: 'viewer' },
+    { id: 'studio', key: 'PS', name: 'Test project', role: 'viewer', archived: false },
     personalProject,
   ]);
   assert.equal((await put(moved, 3, member)).status, 403);
@@ -421,5 +428,21 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal((await post('auth/login', { email: adminEmail, password: unrelatedPassword })).status, 401);
   assert.equal((await post('auth/login', { email: adminEmail, password: 'wrong password' })).status, 401);
   assert.ok(cookieOf(await post('auth/login', { email: adminEmail, password })));
+
+  const archivePath = `${personalPath}/archive`;
+  assert.equal((await request('projects/studio/archive', { method: 'PATCH', body: { archived: true }, cookie: viewer })).status, 403);
+  const archived = await request(archivePath, { method: 'PATCH', body: { archived: true }, cookie: member });
+  assert.equal(archived.status, 200);
+  assert.deepEqual(await archived.json(), { archived: true });
+  assert.equal((await (await request(personalPath, { cookie: member })).json()).archived, true);
+  assert.equal((await (await request('projects', { cookie: member })).json()).projects.find((entry) => entry.id === personalProject.id).archived, true);
+  assert.equal((await request(personalPath, { method: 'PUT', body: { workspace: personalBoard.workspace, revision: 4 }, cookie: member })).status, 423);
+  assert.equal((await post(`${personalPath}/people`, { email: viewerEmail, role: 'member' }, member)).status, 423);
+  assert.deepEqual(await (await request('projects/mine', { cookie: member })).json(), { items: [] });
+  const restored = await request(archivePath, { method: 'PATCH', body: { archived: false }, cookie: member });
+  assert.equal(restored.status, 200);
+  assert.deepEqual(await restored.json(), { archived: false });
+  assert.equal((await (await request(personalPath, { cookie: member })).json()).archived, false);
+  assert.equal((await (await request('projects/mine', { cookie: member })).json()).items.length, 1);
 
 });

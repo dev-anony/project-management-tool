@@ -9,7 +9,7 @@ import { appendNotifications, assignmentNotifications } from '../utils/notificat
 
 const router = express.Router({ mergeParams: true });
 const member = (project, req) => project?.members?.find((entry) => entry.userId.equals(req.user._id));
-const snapshot = (record) => ({ revision: record.revision, workspace: record.workspace });
+const snapshot = (record) => ({ revision: record.revision, workspace: record.workspace, archived: Boolean(record.archivedAt) });
 const forbidden = (res) => res.status(403).json({ message: 'Your project role does not allow this action.' });
 const conflict = (res) => res.status(409).json({ message: 'This board changed elsewhere. Reload before making more changes.' });
 
@@ -34,13 +34,19 @@ router.use((req, res, next) => {
   if (req.projectId !== primaryProjectId && !/^[a-f0-9-]{36}$/.test(req.projectId)) return forbidden(res);
   return next();
 });
+router.use(async (req, res, next) => {
+  if (['GET', 'HEAD'].includes(req.method)) return next();
+  const project = await Workspace.findById(req.projectId).select('archivedAt').lean();
+  if (project?.archivedAt) return res.status(423).json({ message: 'This project is archived and read-only.' });
+  return next();
+});
 router.use('/people', peopleRouter);
 router.use('/issues', issueActivityRouter);
 router.get('/events', streamProject);
 
 router.get('/', async (req, res) => {
   try {
-    const project = await Workspace.findById(req.projectId).select('workspace revision members').lean();
+    const project = await Workspace.findById(req.projectId).select('workspace revision members archivedAt').lean();
     const access = member(project, req);
     if (!access) return forbidden(res);
     const people = (await projectPeople(project)).map(({ id, name }) => ({ id, name }));
@@ -57,9 +63,10 @@ router.put('/', async (req, res) => {
   }
 
   try {
-    const project = await Workspace.findById(req.projectId).select('workspace revision members').lean();
+    const project = await Workspace.findById(req.projectId).select('workspace revision members archivedAt').lean();
     const access = member(project, req);
     if (!access || access.role === 'viewer') return forbidden(res);
+    if (project.archivedAt) return res.status(423).json({ message: 'This project is archived and read-only.' });
     if (project.revision !== revision) return conflict(res);
 
     // Older clients omit the background. Keep the saved choice for those writes.
@@ -85,8 +92,8 @@ router.put('/', async (req, res) => {
     const update = { $set: { revision: candidate.revision, workspace: next } };
     if (activity.length) update.$push = { issueActivity: { $each: activity, $slice: -projectActivityLimit } };
     appendNotifications(update, assignmentNotifications(project.workspace, next, req.user, members));
-    const saved = await Workspace.findOneAndUpdate({ _id: req.projectId, revision, members: { $elemMatch: access } },
-      update, { returnDocument: 'after' }).select('workspace revision').lean();
+    const saved = await Workspace.findOneAndUpdate({ _id: req.projectId, archivedAt: null, revision, members: { $elemMatch: access } },
+      update, { returnDocument: 'after' }).select('workspace revision archivedAt').lean();
 
     if (saved) {
       publishProjectRevision(req.projectId, saved.revision);

@@ -8,6 +8,7 @@ import { disconnectProjectMember, publishProjectRevision } from '../utils/projec
 const router = express.Router();
 const actor = (req) => ({ userId: req.user._id, role: 'admin' });
 const adminGuard = (req) => ({ _id: req.projectId, members: { $elemMatch: actor(req) } });
+const writeGuard = (req) => ({ ...adminGuard(req), archivedAt: null });
 const adminProject = (req) => Workspace.findOne(adminGuard(req)).select('members invites').lean();
 
 export async function projectPeople(project) {
@@ -27,7 +28,7 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const guard = adminGuard(req);
+  const guard = writeGuard(req);
   if (!await Workspace.exists(guard)) return res.status(403).json({ message: 'Only project admins can add people.' });
   const email = normalizeEmail(req.body?.email);
   const { role } = req.body ?? {};
@@ -44,7 +45,7 @@ router.post('/', async (req, res) => {
 router.delete('/invite', async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   if (!validEmail(email)) return res.status(400).json({ message: 'Enter a valid email.' });
-  const result = await Workspace.updateOne(adminGuard(req), { $pull: { invites: { email } } });
+  const result = await Workspace.updateOne(writeGuard(req), { $pull: { invites: { email } } });
   if (!result.matchedCount) return res.status(403).json({ message: 'Only admins can revoke invitations.' });
   return res.status(204).end();
 });
@@ -53,7 +54,7 @@ router.patch('/:id', async (req, res) => {
   const { id } = req.params;
   const { role } = req.body ?? {};
   if (!isObjectIdOrHexString(id) || !projectRoles.includes(role) || req.user._id.equals(id)) return res.status(400).json({ message: 'Choose another person and a valid project role.' });
-  const result = await Workspace.updateOne({ ...adminGuard(req), 'members.userId': id }, {
+  const result = await Workspace.updateOne({ ...writeGuard(req), 'members.userId': id }, {
     $set: { 'members.$[target].role': role },
   }, { arrayFilters: [{ 'target.userId': id }], runValidators: true });
   if (!result.matchedCount) return res.status(403).json({ message: 'The member or your admin access is no longer available.' });
@@ -63,7 +64,7 @@ router.patch('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   const { id } = req.params;
   if (!isObjectIdOrHexString(id) || req.user._id.equals(id)) return res.status(400).json({ message: 'You cannot remove your own access.' });
-  const project = await Workspace.findOneAndUpdate({ ...adminGuard(req), 'members.userId': id }, {
+  const project = await Workspace.findOneAndUpdate({ ...writeGuard(req), 'members.userId': id }, {
     $pull: { members: { userId: id } },
     $set: { 'workspace.issues.$[issue].assignee': '' },
     $inc: { revision: 1 },

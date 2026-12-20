@@ -17,6 +17,7 @@ Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env
 | `GET /api/notifications` | List the signed-in user's recent notifications and unread count |
 | `POST /api/notifications/:projectId/:notificationId/read`, `POST /api/notifications/read-all` | Mark your own notifications as read |
 | `POST /api/projects` | Any signed-in user; create a project and become its admin |
+| `PATCH /api/projects/:projectId/archive` | Project admin; archive or restore a project |
 | `GET /api/projects/:projectId` | Project members |
 | `GET /api/projects/:projectId/events` | Project members; server-sent revision updates |
 | `PUT /api/projects/:projectId` | Admin or member; validates the snapshot and expected revision |

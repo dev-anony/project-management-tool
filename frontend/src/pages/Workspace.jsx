@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { arrayMove } from '@dnd-kit/sortable'
-import { ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Command, Ellipsis, Kanban, LayoutGrid, List, LogOut, Menu, Palette, Plus, Search, SlidersHorizontal, Sparkles, Users, X } from 'lucide-react'
+import { Archive, ArchiveRestore, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Command, Ellipsis, Kanban, LayoutGrid, List, LogOut, Menu, Palette, Plus, Search, SlidersHorizontal, Sparkles, Users, X } from 'lucide-react'
 import WorkspaceBoard, { IssueList, WorkspaceInsights } from '../components/WorkspaceBoard.jsx'
-import { BackgroundDialog, CreateProjectDialog, IssueDialog, NameDialog } from '../components/WorkspaceDialogs.jsx'
+import { BackgroundDialog, CreateProjectDialog, IssueDialog, NameDialog, ProjectArchiveDialog } from '../components/WorkspaceDialogs.jsx'
 import ProjectPeople from '../components/ProjectPeople.jsx'
 import MyWork from '../components/MyWork.jsx'
 import NotificationInbox from '../components/NotificationInbox.jsx'
@@ -51,7 +51,8 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
   const issues = workspace?.issues ?? emptyIssues
   const busy = connection.state === 'saving'
   const canManage = role === 'admin'
-  const locked = role === 'viewer' || signingOut || busy || connection.state === 'loading' || connection.state === 'offline' || connection.state === 'conflict'
+  const archived = Boolean(project?.archived)
+  const locked = archived || role === 'viewer' || signingOut || busy || connection.state === 'loading' || connection.state === 'offline' || connection.state === 'conflict'
   const filterCount = Object.values(filters).filter(Boolean).length
   const term = query.trim().toLowerCase()
   const isPersonal = view === 'My Work'
@@ -67,7 +68,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
     revision.current = snapshot.revision
     setWorkspace(snapshot.workspace)
     setPeople(snapshot.people.map(presentPerson))
-    onProjectChanged(projectId, snapshot.workspace.name, snapshot.role)
+    onProjectChanged(projectId, snapshot.workspace.name, snapshot.role, snapshot.archived)
     if (snapshot.role !== 'admin') setView((current) => current === 'People' ? 'Board' : current)
   }, [projectId, onProjectChanged])
 
@@ -315,6 +316,18 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
     return saveAndClose({ ...workspace, columns: next })
   }
 
+  async function changeArchiveState(value) {
+    try {
+      const result = await apiRequest(`projects/${projectId}/archive`, { method: 'PATCH', body: { archived: value } })
+      onProjectChanged(projectId, name, role, result.archived)
+      refresh()
+      return ''
+    } catch (problem) {
+      if ([401, 403].includes(problem.status)) onAccessChanged()
+      return problem.message
+    }
+  }
+
   return (
     <div className="workspace-shell">
       <header className="topbar">
@@ -347,10 +360,12 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
           <div className="sidebar-label">Workspace</div>
           <button type="button" className={`nav-item${isPersonal ? ' selected' : ''}`} aria-current={isPersonal ? 'page' : undefined} onClick={() => navigate('My Work')}><Sparkles size={17} /> My Work</button>
           <div className="sidebar-label projects-label"><span>Projects</span><button type="button" className="icon-button" aria-label="Create project" title="Create project" disabled={busy || signingOut} onClick={() => { setMobileNav(false); openDialog({ type: 'createProject' }) }}><Plus size={16} /></button></div>
-          {projects.map((entry) => {
+          {projects.filter((entry) => !entry.archived).map((entry) => {
             const selected = entry.id === projectId && !isPersonal
             return <button type="button" key={entry.id} title={`${entry.name} (${entry.key})`} className={`nav-item project-nav${selected ? ' selected' : ''}`} aria-current={selected ? 'page' : undefined} disabled={busy || signingOut} onClick={() => { if (entry.id === projectId) navigate('Board'); else onProjectSelect(entry.id) }}><ProjectMark /><span>{entry.name}</span>{selected && <ChevronRight className="nav-chevron" size={15} />}</button>
           })}
+          {projects.some((entry) => entry.archived) && <div className="sidebar-label archived-label">Archived</div>}
+          {projects.filter((entry) => entry.archived).map((entry) => <button type="button" key={entry.id} title={`${entry.name} (${entry.key})`} className={`nav-item project-nav archived-nav${entry.id === projectId && !isPersonal ? ' selected' : ''}`} aria-current={entry.id === projectId && !isPersonal ? 'page' : undefined} onClick={() => { if (entry.id === projectId) navigate('Board'); else onProjectSelect(entry.id) }}><Archive size={16} /><span>{entry.name}</span></button>)}
         </div>
         <div className="sidebar-footer"><div className="local-mark" aria-hidden="true"><LayoutGrid size={15} /></div><div><strong>Studio workspace</strong><span>{!projectId ? 'No projects' : connection.state === 'saving' ? 'Saving...' : connection.state === 'loading' ? 'Connecting...' : connection.state === 'connected' ? (liveConnected ? 'Live updates on' : 'Live updates offline') : 'Not synced'}</span></div></div>
       </aside>
@@ -362,19 +377,21 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
             {isPersonal ? <span className="project-mark"><Sparkles size={22} /></span> : <ProjectMark />}
             <div className="project-heading-text"><h1>{isPersonal ? 'My Work' : name}</h1>{!isPersonal && projectId && <p>Software project · {projectKey}</p>}</div>
             {!isPersonal && canManage && <div className="popover-anchor project-options">
-              <button type="button" className="icon-button outlined" disabled={locked} aria-label="Project actions" title="Project actions" aria-expanded={menu === 'project'} onClick={() => setMenu(menu === 'project' ? null : 'project')}><Ellipsis size={20} /></button>
+              <button type="button" className="icon-button outlined" disabled={signingOut || busy || connection.state === 'loading' || connection.state === 'offline'} aria-label="Project actions" title="Project actions" aria-expanded={menu === 'project'} onClick={() => setMenu(menu === 'project' ? null : 'project')}><Ellipsis size={20} /></button>
               {menu === 'project' && <div className="popover">
-                <button type="button" onClick={() => openDialog({ type: 'renameProject' })}>Rename project</button>
-                <button type="button" onClick={() => openDialog({ type: 'background' })}><Palette size={16} /> Project background</button>
+                {!archived && <button type="button" onClick={() => openDialog({ type: 'renameProject' })}>Rename project</button>}
+                {!archived && <button type="button" onClick={() => openDialog({ type: 'background' })}><Palette size={16} /> Project background</button>}
+                <button type="button" onClick={() => openDialog({ type: 'archiveProject' })}>{archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}{archived ? 'Restore project' : 'Archive project'}</button>
               </div>}
             </div>}
           </div>
         </div>
         {projectId && !isPersonal && <nav className="project-tabs" aria-label="Project views">{tabs.filter(({ name }) => name !== 'People' || canManage).map((tab) => <button type="button" key={tab.name} className={view === tab.name ? 'tab active' : 'tab'} aria-current={view === tab.name ? 'page' : undefined} onClick={() => navigate(tab.name)}><tab.Icon size={17} />{tab.name}</button>)}</nav>}
 
+        {archived && !isPersonal && <div className="archive-banner" role="status"><Archive size={16} /> Archived project - read-only</div>}
         {sessionError && <div className="storage-warning" role="alert">{sessionError}</div>}
         {missingIssue && <div className="storage-warning" role="status">This issue is no longer available. <button className="text-button" type="button" onClick={onInitialIssueHandled}>Dismiss</button></div>}
-        {isPersonal ? <MyWork query={query} onOpen={openProjectIssue} onAccessChanged={onAccessChanged} disabled={busy || signingOut} /> : !projectId ? <div className="empty-view"><LayoutGrid size={24} /><h2>No projects yet</h2><button type="button" className="button primary" onClick={() => openDialog({ type: 'createProject' })}><Plus size={16} /> Create project</button></div> : isPeople ? <ProjectPeople projectId={projectId} userId={user.id} onChange={refresh} onAccessChanged={onAccessChanged} /> : <div className="view-content">
+        {isPersonal ? <MyWork query={query} onOpen={openProjectIssue} onAccessChanged={onAccessChanged} disabled={busy || signingOut} /> : !projectId ? <div className="empty-view"><LayoutGrid size={24} /><h2>No projects yet</h2><button type="button" className="button primary" onClick={() => openDialog({ type: 'createProject' })}><Plus size={16} /> Create project</button></div> : isPeople ? <ProjectPeople projectId={projectId} userId={user.id} disabled={locked} onChange={refresh} onAccessChanged={onAccessChanged} /> : <div className="view-content">
           <div className="view-toolbar">
             <div className="view-heading"><h2>{view === 'Board' ? 'Project board' : view === 'List' ? 'All issues' : 'Board insights'}</h2><span className="view-count">{visibleIssues.length} {visibleIssues.length === 1 ? 'issue' : 'issues'}</span></div>
             <div className="toolbar-actions">
@@ -400,6 +417,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
       {(dialog?.type === 'addColumn' || dialog?.type === 'renameColumn') && <NameDialog title={dialog.id ? 'Rename column' : 'Add column'} label="Column name" value={columns.find((column) => column.id === dialog.id)?.name} busy={busy} locked={locked} onClose={closeDialog} onSave={saveColumn} />}
       {dialog?.type === 'renameProject' && <NameDialog title="Rename project" label="Project name" value={name} busy={busy} locked={locked} onClose={closeDialog} onSave={(value) => saveAndClose({ ...workspace, name: value })} />}
       {dialog?.type === 'background' && <BackgroundDialog projectId={projectId} value={workspace?.background ?? 'auto'} busy={busy} locked={locked} onClose={closeDialog} onSave={(background) => saveAndClose({ ...workspace, background })} />}
+      {dialog?.type === 'archiveProject' && <ProjectArchiveDialog name={name} archived={archived} onClose={closeDialog} onConfirm={changeArchiveState} />}
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Check, CornerDownRight, ListChecks, Plus, SquareCheck, Trash2, X } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, Check, CornerDownRight, ListChecks, Plus, SquareCheck, Trash2, X } from 'lucide-react'
 import { apiRequest } from '../services/projectApi.js'
 import { issueKey, priorities, types } from '../services/workspaceStore.js'
 import IssueActivity from './IssueActivity.jsx'
@@ -139,6 +139,22 @@ export function BackgroundDialog({ projectId, value, onClose, onSave, busy, lock
         <button className="button primary" type="submit" disabled={locked || choice === value}>{busy ? 'Saving...' : 'Save background'}</button>
       </footer>
     </form>
+  </Modal>
+}
+
+export function ProjectArchiveDialog({ name, archived, onClose, onConfirm }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const action = archived ? 'Restore' : 'Archive'
+  return <Modal title={`${action} project`} onClose={onClose} busy={busy}>
+    <div className="dialog-body"><p>{archived ? `${name} will become editable for its members again.` : `${name} will become read-only for everyone. An admin can restore it later.`}</p>{error && <p className="field-error" role="alert">{error}</p>}</div>
+    <footer className="dialog-footer"><button type="button" className="button secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="button primary" disabled={busy} onClick={async () => {
+      setBusy(true)
+      setError('')
+      const problem = await onConfirm(!archived)
+      if (problem) setError(problem)
+      setBusy(false)
+    }}>{archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}{busy ? 'Saving...' : `${action} project`}</button></footer>
   </Modal>
 }
 
