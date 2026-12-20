@@ -53,6 +53,8 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
   const filterCount = Object.values(filters).filter(Boolean).length
   const term = query.trim().toLowerCase()
   const isPersonal = view === 'My Work'
+  const profileProject = !isPersonal && profileMembership?.id === projectId ? profileMembership : null
+  const profileRole = roleLabels[profileProject?.role]
   const isPeople = view === 'People' && canManage
   const visibleIssues = issues.filter((issue) => {
     const matchesSearch = !term || [issueKey(issue, projectKey), issue.title, issue.label, issue.description, people.find((person) => person.id === issue.assignee)?.name].some((text) => text?.toLowerCase().includes(term))
@@ -135,7 +137,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
   }, [projectId, canSync, announcedRevision, applySnapshot, onAccessChanged])
 
   useEffect(() => {
-    if (menu !== 'profile' || !projectId) return
+    if (menu !== 'profile' || !projectId || isPersonal) return
     const controller = new AbortController()
     apiRequest('projects', { signal: controller.signal }).then(({ projects: memberships }) => {
       if (!controller.signal.aborted) {
@@ -145,7 +147,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
       if (!controller.signal.aborted && error.status === 401) onAccessChanged()
     })
     return () => controller.abort()
-  }, [menu, projectId, onAccessChanged])
+  }, [menu, projectId, isPersonal, onAccessChanged])
 
   useEffect(() => {
     function shortcuts(event) {
@@ -318,7 +320,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
             <span className="top-divider" />
             <div className="popover-anchor">
               <button type="button" className={`avatar profile ${user.tone}`} title={user.name} aria-label={`Account: ${user.name}`} aria-expanded={menu === 'profile'} onClick={toggleProfile}>{user.initials}</button>
-              {menu === 'profile' && <div className="popover profile-popover"><div><strong>{user.name}</strong><span>{roleLabels[profileMembership?.role] ? `${roleLabels[profileMembership.role]} in ${profileMembership.name}` : user.email}</span></div><button type="button" onClick={() => navigate('My Work')}><Sparkles size={16} /> My Work</button><button type="button" disabled={busy || signingOut} onClick={onSignOut}><LogOut size={16} /> Sign out</button></div>}
+              {menu === 'profile' && <div className="popover profile-popover"><div><strong>{user.name}</strong><span>{profileRole ? `${profileRole} in ${profileProject.name}` : user.email}</span></div><button type="button" onClick={() => navigate('My Work')}><Sparkles size={16} /> My Work</button><button type="button" disabled={busy || signingOut} onClick={onSignOut}><LogOut size={16} /> Sign out</button></div>}
             </div>
           </div>
         </div>
