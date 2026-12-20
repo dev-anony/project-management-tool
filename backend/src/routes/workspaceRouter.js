@@ -1,8 +1,10 @@
 import express from 'express';
 import Workspace, { primaryProjectId } from '../models/Workspace.js';
 import peopleRouter, { projectPeople } from './projectPeopleRouter.js';
+import issueActivityRouter from './issueActivityRouter.js';
 import { requireSession } from '../utils/projectAuth.js';
 import { publishProjectRevision, streamProject } from '../utils/projectEvents.js';
+import { projectActivityLimit, recordIssueChanges } from '../utils/issueActivity.js';
 
 const router = express.Router({ mergeParams: true });
 const member = (project, req) => project?.members?.find((entry) => entry.userId.equals(req.user._id));
@@ -32,6 +34,7 @@ router.use((req, res, next) => {
   return next();
 });
 router.use('/people', peopleRouter);
+router.use('/issues', issueActivityRouter);
 router.get('/events', streamProject);
 
 router.get('/', async (req, res) => {
@@ -69,10 +72,12 @@ router.put('/', async (req, res) => {
       return res.status(400).json({ message: 'Assign issues to a project member.' });
     }
 
-    // Bind authorization and the expected revision to the actual write.
-    const saved = await Workspace.findOneAndUpdate({ _id: req.projectId, revision, members: { $elemMatch: access } }, {
-      $set: { revision: candidate.revision, workspace: next },
-    }, { returnDocument: 'after' }).select('workspace revision').lean();
+    const activity = await recordIssueChanges(project.workspace, next, req.user.name);
+    // Persist the history and board in the same revision-checked write.
+    const update = { $set: { revision: candidate.revision, workspace: next } };
+    if (activity.length) update.$push = { issueActivity: { $each: activity, $slice: -projectActivityLimit } };
+    const saved = await Workspace.findOneAndUpdate({ _id: req.projectId, revision, members: { $elemMatch: access } },
+      update, { returnDocument: 'after' }).select('workspace revision').lean();
 
     if (saved) {
       publishProjectRevision(req.projectId, saved.revision);

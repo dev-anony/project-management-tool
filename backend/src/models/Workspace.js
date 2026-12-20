@@ -53,11 +53,26 @@ export const projectRoles = ['admin', 'member', 'viewer'];
 export const primaryProjectId = 'studio';
 export const projectKeyPattern = /^[A-Z][A-Z0-9]{1,7}$/;
 
+const issueRecord = {
+  issueId: identifier,
+  issueNumber: positiveInteger,
+  authorName: { type: String, required: true },
+  createdAt: { type: Date, required: true },
+};
+const issueComment = new Schema({ ...issueRecord, body: { type: String, required: true, maxlength: 2000 } });
+const issueActivity = new Schema({
+  ...issueRecord,
+  changes: [{ _id: false, field: String, from: String, to: String }],
+});
+
 const workspaceSchema = new Schema({
   _id: String,
   key: { type: String, match: projectKeyPattern, unique: true, sparse: true },
   revision: positiveInteger,
   workspace: { type: boardSchema, required: true },
+  commentRevision: { type: Number, default: 0 },
+  issueComments: { type: [issueComment], select: false },
+  issueActivity: { type: [issueActivity], select: false },
   members: [{ _id: false, userId: { type: Schema.Types.ObjectId, required: true }, role: { type: String, enum: projectRoles, required: true } }],
   invites: [{
     _id: false,

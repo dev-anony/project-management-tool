@@ -5,11 +5,15 @@ const subscribers = new Map();
 const heartbeatMs = 15000;
 
 function projectRevision(projectId, userId) {
-  return Workspace.findOne({ _id: projectId, 'members.userId': userId }).select('revision').lean();
+  return Workspace.findOne({ _id: projectId, 'members.userId': userId }).select('revision commentRevision').lean();
 }
 
 export function publishProjectRevision(projectId, revision) {
-  for (const client of subscribers.get(projectId) ?? []) client.update(revision);
+  for (const client of subscribers.get(projectId) ?? []) client.update('workspace', revision);
+}
+
+export function publishProjectCommentRevision(projectId, revision) {
+  for (const client of subscribers.get(projectId) ?? []) client.update('comments', revision);
 }
 
 export function disconnectProjectMember(projectId, userId) {
@@ -33,17 +37,21 @@ export async function streamProject(req, res) {
   });
 
   const clients = subscribers.get(projectId) ?? new Set();
-  let lastRevision = 0;
+  const lastRevision = { workspace: 0, comments: -1 };
   let timer;
   const write = (frame) => {
     if (!res.destroyed && !res.writableEnded && !res.write(frame)) res.destroy();
   };
   const client = {
     userId,
-    update(revision) {
-      if (revision <= lastRevision) return;
-      lastRevision = revision;
-      write(`event: workspace\ndata: ${revision}\n\n`);
+    update(event, revision) {
+      if (revision <= lastRevision[event]) return;
+      lastRevision[event] = revision;
+      write(`event: ${event}\ndata: ${revision}\n\n`);
+    },
+    sync(project) {
+      client.update('workspace', project.revision);
+      if (project.commentRevision > 0) client.update('comments', project.commentRevision);
     },
     revoke() {
       res.end('event: access-changed\ndata: {}\n\n');
@@ -64,7 +72,7 @@ export async function streamProject(req, res) {
       if (res.destroyed || res.writableEnded) return;
       if (!current) return client.revoke();
       // Also catches saves made on another server instance.
-      client.update(current.revision);
+      client.sync(current);
       write(': keep-alive\n\n');
       scheduleHeartbeat();
     } catch {
@@ -76,6 +84,6 @@ export async function streamProject(req, res) {
   subscribers.set(projectId, clients);
   res.flushHeaders();
   write('retry: 3000\n\n');
-  client.update(initial.revision);
+  client.sync(initial);
   scheduleHeartbeat();
 }

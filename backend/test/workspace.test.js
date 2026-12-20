@@ -96,6 +96,9 @@ test('project access, account setup, role enforcement, and board persistence', {
   await Workspace.create({ _id: 'studio', revision: 1, workspace: board, invites: [invite, oldInvite.invite] });
   assert.equal((await request('workspace')).status, 401);
   assert.equal((await request('projects/studio/events')).status, 401);
+  const activityPath = 'projects/studio/issues/issue-1/activity';
+  const commentPath = 'projects/studio/issues/issue-1/comments';
+  assert.equal((await request(activityPath)).status, 401);
   assert.equal((await request('auth/me')).status, 401);
   const accept = (setupToken, name) => post('auth/accept-invite', { token: setupToken, password, name, role: 'admin' });
   const owner = await accept(token, 'Project Admin');
@@ -244,6 +247,20 @@ test('project access, account setup, role enforcement, and board persistence', {
   await assertRevision(memberEvents, 1);
   await assertRevision(viewerEvents, 1);
   await assertRevision(personalEvents, 1);
+  assert.equal((await request(activityPath, { cookie: platformAdmin })).status, 403);
+  assert.equal((await post(commentPath, { body: 'Not allowed' }, viewer)).status, 403);
+  assert.equal((await post(commentPath, { body: ' ' }, member)).status, 400);
+  assert.equal((await post(commentPath, { body: 'x'.repeat(2001) }, member)).status, 400);
+  assert.equal((await request('projects/studio/issues/missing/activity', { cookie: member })).status, 404);
+  assert.equal((await post('projects/studio/issues/missing/comments', { body: 'Missing' }, member)).status, 404);
+  const posted = await post(commentPath, { body: '  Ready for review.  ', authorName: 'Fake author' }, member);
+  assert.equal(posted.status, 201);
+  const { entry: comment } = await posted.json();
+  assert.equal(comment.body, 'Ready for review.');
+  assert.equal(comment.authorName, 'Project Member');
+  assert.equal(await memberEvents.next(), 'event: comments\ndata: 1');
+  assert.equal(await viewerEvents.next(), 'event: comments\ndata: 1');
+  assert.equal((await (await request('workspace', { cookie: member })).json()).revision, 1);
   const personalPath = `projects/${personalProject.id}`;
   const personalBoard = await (await request(personalPath, { cookie: member })).json();
   const savedPersonal = await request(personalPath, {
@@ -265,10 +282,25 @@ test('project access, account setup, role enforcement, and board persistence', {
   personalEvents.close();
   const reconnected = await openEvents('projects/studio/events', viewer);
   await assertRevision(reconnected, 3);
+  assert.equal(await reconnected.next(), 'event: comments\ndata: 1');
   const snapshot = await (await request('workspace', { cookie: viewer })).json();
   assert.equal(snapshot.revision, 3);
   assert.equal(snapshot.workspace.columns[0].id, 'done');
   assert.equal(snapshot.workspace.issues[0].columnId, 'done');
+  assert.equal(snapshot.workspace.issues[0].comments, undefined);
+  const activity = await (await request(activityPath, { cookie: viewer })).json();
+  assert.equal(activity.hasMore, false);
+  assert.deepEqual(activity.entries.find((entry) => entry.id === comment.id), comment);
+  const history = activity.entries.filter((entry) => entry.changes);
+  assert.equal(history.length, 1);
+  assert.equal(history[0].authorName, 'Project Member');
+  assert.deepEqual(history[0].changes, [
+    { field: 'Status', from: 'To do', to: 'Done' },
+    { field: 'Assignee', from: 'Unassigned', to: 'Project Member' },
+  ]);
+  const platformActivity = await (await request(`${projectPath}/issues/issue-1/activity`, { cookie: admin })).json();
+  assert.equal(platformActivity.entries.length, 1);
+  assert.deepEqual(platformActivity.entries[0].changes, [{ field: 'Created issue' }]);
   assert.equal((await request(`workspace/people/${me.user.id}`, { method: 'DELETE', cookie: admin })).status, 400);
   assert.equal((await request(`workspace/people/${memberData.user.id}`, { method: 'PATCH', body: { role: 'viewer' }, cookie: admin })).status, 204);
   const updatedDirectory = await (await request('projects', { cookie: member })).json();

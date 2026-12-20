@@ -30,6 +30,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
   const saving = useRef(false)
   const liveRequest = useRef(null)
   const [announcedRevision, setAnnouncedRevision] = useState(0)
+  const [commentRevision, setCommentRevision] = useState(0)
   const [liveConnected, setLiveConnected] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [view, setView] = useState('Board')
@@ -87,6 +88,10 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
       if (!Number.isSafeInteger(next) || next < 1) return
       setLiveConnected(true)
       setAnnouncedRevision((previous) => Math.max(previous, next))
+    })
+    stream.addEventListener('comments', (event) => {
+      const next = Number(event.data)
+      if (Number.isSafeInteger(next) && next > 0) setCommentRevision((previous) => Math.max(previous, next))
     })
     stream.addEventListener('access-changed', () => {
       stream.close()
@@ -352,7 +357,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
         </div>}
       </main>
       {dialog?.type === 'createProject' && <CreateProjectDialog onClose={closeDialog} onCreated={onProjectCreated} onAccessChanged={onAccessChanged} />}
-      {dialog?.type === 'issue' && <IssueDialog issue={issues.find((issue) => issue.id === dialog.id)} projectKey={projectKey} columnId={dialog.columnId} columns={columns} people={people} busy={busy} locked={locked} onClose={closeDialog} onSave={saveIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
+      {dialog?.type === 'issue' && <IssueDialog issue={issues.find((issue) => issue.id === dialog.id)} projectId={projectId} projectKey={projectKey} columnId={dialog.columnId} columns={columns} people={people} busy={busy} locked={locked} commentRevision={commentRevision} boardRevision={announcedRevision} canComment={role === 'admin' || role === 'member'} onClose={closeDialog} onSave={saveIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
       {(dialog?.type === 'addColumn' || dialog?.type === 'renameColumn') && <NameDialog title={dialog.id ? 'Rename column' : 'Add column'} label="Column name" value={columns.find((column) => column.id === dialog.id)?.name} busy={busy} locked={locked} onClose={closeDialog} onSave={saveColumn} />}
       {dialog?.type === 'renameProject' && <NameDialog title="Rename project" label="Project name" value={name} busy={busy} locked={locked} onClose={closeDialog} onSave={(value) => saveAndClose({ ...workspace, name: value })} />}
     </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Plus, SquareCheck, Trash2, X } from 'lucide-react'
 import { apiRequest } from '../services/projectApi.js'
 import { issueKey, priorities, types } from '../services/workspaceStore.js'
+import IssueActivity from './IssueActivity.jsx'
 
 function Modal({ title, kicker, onClose, busy, children }) {
   const ref = useRef(null)
@@ -23,7 +24,7 @@ function Modal({ title, kicker, onClose, busy, children }) {
   )
 }
 
-export function IssueDialog({ issue, projectKey, columnId, columns, people, onClose, onSave, onDelete, busy, locked }) {
+export function IssueDialog({ issue, projectId, projectKey, columnId, columns, people, onClose, onSave, onDelete, busy, locked, commentRevision, boardRevision, canComment }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
   if (confirmDelete) return (
@@ -60,6 +61,7 @@ export function IssueDialog({ issue, projectKey, columnId, columns, people, onCl
           {(!locked || busy) && <button type="submit" className="button primary" disabled={locked}>{busy ? 'Saving...' : issue ? 'Save changes' : 'Create issue'}</button>}
         </footer>
       </form>
+      {issue && <IssueActivity projectId={projectId} issueId={issue.id} commentRevision={commentRevision} boardRevision={boardRevision} canComment={canComment} />}
     </Modal>
   )
 }

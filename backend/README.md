@@ -16,6 +16,8 @@ Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env
 | `GET /api/projects/:projectId` | Project members |
 | `GET /api/projects/:projectId/events` | Project members; server-sent revision updates |
 | `PUT /api/projects/:projectId` | Admin or member; validates the snapshot and expected revision |
+| `GET /api/projects/:projectId/issues/:issueId/activity` | Project members, including viewers; comments and recent ticket changes |
+| `POST /api/projects/:projectId/issues/:issueId/comments` | Project admins and members; add a plain-text comment |
 | `GET` or `POST /api/projects/:projectId/people` | Project admin; list people or add an existing account by email |
 | `PATCH` or `DELETE /api/projects/:projectId/people/:id` | Project admin; change a role or remove access |
 | `DELETE /api/projects/:projectId/people/invite` | Project admin; revoke a previously issued invitation by email |
@@ -25,5 +27,7 @@ Browser writes carry `X-Stride-Request: 1` and use the same origin as the fronte
 `/api/workspace` remains a protected alias for the original `studio` project.
 
 Live updates use same-origin Server-Sent Events. The stream sends revision numbers only; clients fetch the latest authorized snapshot after a change. Notifications are immediate within one server instance. If deployed across multiple instances, the heartbeat checks MongoDB for missed updates every 15 seconds. Configure any reverse proxy to stream this route without buffering.
+
+Issue history starts with changes made after the feature ships. To keep project documents bounded, Laneform retains the newest 500 history entries per project and accepts up to 1,000 comments per project. Comment updates have a separate revision from board saves.
 
 `npm test` runs schema tests. Set `WORKSPACE_TEST_MONGO_URI` to a local MongoDB URI to also run authentication, authorization, and persistence tests in an isolated database.
