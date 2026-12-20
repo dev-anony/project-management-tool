@@ -6,6 +6,7 @@ import { CreateProjectDialog, IssueDialog, NameDialog } from '../components/Work
 import ProjectPeople from '../components/ProjectPeople.jsx'
 import MyWork from '../components/MyWork.jsx'
 import NotificationInbox from '../components/NotificationInbox.jsx'
+import ThemeToggle from '../components/ThemeToggle.jsx'
 import { fetchWorkspace, issueKey, moveIssue, priorities, putWorkspace, types } from '../services/workspaceStore.js'
 import { apiRequest, presentPerson, roleLabels } from '../services/projectApi.js'
 
@@ -317,6 +318,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
           <div className="topbar-actions">
             {projectId && role !== 'viewer' && <button type="button" className="button primary top-create" disabled={locked} onClick={() => createIssue()} aria-label="Create issue"><Plus size={17} /><span>Create</span></button>}
             <NotificationInbox open={menu === 'notifications'} onToggle={() => setMenu(menu === 'notifications' ? null : 'notifications')} onOpenIssue={openProjectIssue} disabled={busy || signingOut} />
+            <ThemeToggle />
             <span className="top-divider" />
             <div className="popover-anchor">
               <button type="button" className={`avatar profile ${user.tone}`} title={user.name} aria-label={`Account: ${user.name}`} aria-expanded={menu === 'profile'} onClick={toggleProfile}>{user.initials}</button>

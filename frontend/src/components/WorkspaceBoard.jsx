@@ -57,7 +57,7 @@ function SortableIssue({ issue, projectKey, person, onOpen, locked }) {
 function BoardColumn({ column, issues, allIssues, projectKey, people, menu, setMenu, onColumnAction, onOpen, onCreate, position, last, activeKind, locked, canManage }) {
   const { setNodeRef, setActivatorNodeRef, isOver, isDragging, transform, transition, attributes, listeners } = useSortable({ id: column.id, data: { kind: 'column', columnId: column.id }, disabled: { draggable: locked || !canManage, droppable: locked } })
   return (
-    <section ref={setNodeRef} className={`board-column${isOver && activeKind === 'issue' ? ' is-over' : ''}${isDragging ? ' sorting-column' : ''}`} style={activeKind === 'column' ? { transform: CSS.Translate.toString(transform), transition } : undefined} aria-label={column.name}>
+    <section ref={setNodeRef} className={`board-column${isOver && activeKind === 'issue' ? ' is-over' : ''}${isDragging ? ' sorting-column' : ''}`} data-tone={column.tone} style={activeKind === 'column' ? { transform: CSS.Translate.toString(transform), transition } : undefined} aria-label={column.name}>
       <header className="column-header">
         <div className="column-drag-surface" onMouseDown={listeners?.onMouseDown} onTouchStart={listeners?.onTouchStart}>
           <span className={`status-dot ${column.tone}`} />
