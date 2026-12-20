@@ -115,15 +115,15 @@
 .board-scroll.is-panning { cursor: grabbing; user-select: none; }
 .board-locked .draggable-issue .issue-open { cursor: pointer; }
 .board-locked .column-drag-surface { cursor: default; }
-.board-track { --column-width: 232px; display: flex; align-items: flex-start; gap: 13px; min-height: max(420px, calc(100dvh - 321px)); }
-.board-column { --lane-accent: var(--status-neutral); --lane-tint: var(--surface); flex: 0 0 var(--column-width); min-width: 0; min-height: clamp(280px, calc(100dvh - 365px), 360px); display: flex; flex-direction: column; background: var(--lane); border: 1px solid var(--line); border-top: 3px solid var(--lane-accent); padding: 0 9px 9px; }
+.board-track { --column-width: 244px; display: flex; align-items: flex-start; gap: 13px; min-height: max(400px, calc(100dvh - 305px)); }
+.board-column { --lane-accent: var(--status-neutral); --lane-tint: var(--surface); flex: 0 0 var(--column-width); min-width: 0; min-height: clamp(350px, calc(100dvh - 330px), 660px); display: flex; flex-direction: column; background: var(--lane); border: 1px solid var(--line); border-top: 3px solid var(--lane-accent); padding: 0 9px 9px; }
 .board-column[data-tone="blue"] { --lane-accent: var(--status-blue); --lane-tint: var(--info-surface); }
 .board-column[data-tone="violet"] { --lane-accent: var(--status-violet); --lane-tint: var(--violet-surface); }
 .board-column[data-tone="green"] { --lane-accent: var(--status-green); --lane-tint: var(--success-surface); }
 .board-column[data-tone="amber"] { --lane-accent: var(--status-amber); --lane-tint: var(--warning-surface); }
 .board-column.is-over { border-color: var(--accent-line); background: var(--accent-surface); }
 .board-column.sorting-column { z-index: 6; opacity: .88; border-color: var(--accent-line); box-shadow: 0 8px 22px var(--shadow-medium); pointer-events: none; }
-.column-header { height: 49px; display: flex; align-items: center; gap: 7px; padding-inline: 4px 0; }
+.column-header { height: 52px; display: flex; align-items: center; gap: 7px; padding-inline: 4px 0; }
 .column-drag-surface { display: flex; align-items: center; gap: 7px; min-width: 0; height: 100%; flex: 1; cursor: grab; }
 .column-grip { flex: none; display: grid; place-items: center; width: 22px; height: 24px; margin-left: auto; color: var(--muted); cursor: grab; }
 .column-grip:hover, .column-grip:focus-visible { background: var(--accent-surface); color: var(--primary); }
@@ -132,16 +132,16 @@
 .status-dot.violet { background: var(--status-violet); }
 .status-dot.green { background: var(--status-green); }
 .status-dot.amber { background: var(--status-amber); }
-.column-header h3 { min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: 13px; font-weight: 720; }
+.column-header h3 { min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: 14px; font-weight: 720; }
 .column-count { min-width: 19px; height: 19px; padding: 0 4px; display: grid; place-items: center; line-height: 1; background: var(--lane-tint); color: var(--secondary-ink); font-size: 11px; font-weight: 650; }
 .column-options { margin-left: auto; }
 .column-options .icon-button { width: 29px; height: 29px; }
 .column-issues { display: flex; flex-direction: column; gap: 8px; }
 .issue-card { position: relative; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 1px 2px var(--shadow-soft); }
 .issue-card:hover { border-color: var(--accent-line); box-shadow: 0 2px 5px var(--shadow-soft); }
-.issue-open { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; padding: 9px 11px 8px; min-height: 96px; }
+.issue-open { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; padding: 11px 12px 10px; min-height: 110px; }
 .draggable-issue .issue-open { cursor: grab; }
-.issue-title { font-size: 13px; color: var(--ink); font-weight: 620; line-height: 1.4; padding-right: 15px; max-width: 100%; overflow-wrap: anywhere; }
+.issue-title { font-size: 14px; color: var(--ink); font-weight: 620; line-height: 1.4; padding-right: 18px; max-width: 100%; overflow-wrap: anywhere; }
 .issue-label { padding: 1px 6px; margin-top: 5px; background: var(--surface); color: var(--secondary-ink); font-size: 10px; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; }
 .issue-meta { display: flex; justify-content: space-between; align-items: center; align-self: stretch; gap: 5px; padding-top: 6px; margin-top: auto; }
 .issue-identity, .issue-people { display: flex; align-items: center; gap: 6px; }
@@ -162,7 +162,7 @@
 .card-preview .issue-card { border-color: var(--accent-line); box-shadow: 0 8px 22px var(--shadow-medium); }
 .column-create { display: flex; align-items: center; gap: 6px; min-height: 35px; text-align: left; width: 100%; color: var(--secondary-ink); font-size: 12px; font-weight: 660; margin-top: 6px; padding: 0 5px; }
 .column-create:hover { background: var(--accent-hover); color: var(--primary); }
-.empty-column { text-align: center; border: 1px dashed var(--control-line); color: var(--muted); font-size: 12px; padding: 16px 6px; }
+.empty-column { display: grid; place-items: center; min-height: 84px; text-align: center; border: 1px dashed var(--control-line); color: var(--muted); font-size: 12px; padding: 16px 6px; }
 .add-column { display: grid; place-items: center; flex: 0 0 39px; height: 39px; background: var(--sidebar-surface); border: 1px dashed var(--control-line); color: var(--muted); }
 .add-column:hover { color: var(--primary); background: var(--accent-surface); border-color: var(--accent-line); }
 
@@ -298,7 +298,6 @@
   .view-heading h2 { font-size: 16px; }
   .toolbar-actions { gap: 8px; }
   .team-avatars { display: none; }
-  .board-track { min-height: 444px; }
   .summary-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
 
