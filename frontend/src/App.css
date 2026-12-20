@@ -115,7 +115,7 @@
 .board-scroll.is-panning { cursor: grabbing; user-select: none; }
 .board-locked .draggable-issue .issue-open { cursor: pointer; }
 .board-locked .column-drag-surface { cursor: default; }
-.board-track { --column-width: 264px; display: flex; align-items: flex-start; gap: 13px; min-height: max(350px, calc(100dvh - 390px)); }
+.board-track { --column-width: 304px; display: flex; align-items: flex-start; gap: 13px; min-height: max(350px, calc(100dvh - 390px)); }
 .board-column { --lane-accent: var(--status-neutral); --lane-tint: var(--surface); flex: 0 0 var(--column-width); min-width: 0; min-height: clamp(320px, calc(100dvh - 410px), 480px); display: flex; flex-direction: column; background: var(--lane); border: 1px solid var(--line); border-top: 3px solid var(--lane-accent); padding: 0 9px 9px; }
 .board-column[data-tone="blue"] { --lane-accent: var(--status-blue); --lane-tint: var(--info-surface); }
 .board-column[data-tone="violet"] { --lane-accent: var(--status-violet); --lane-tint: var(--violet-surface); }
