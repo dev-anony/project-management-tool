@@ -312,7 +312,6 @@
 .access-page { min-height: 100dvh; display: grid; place-items: center; padding: 18px; background: var(--sidebar-surface); }
 .access-panel { display: grid; gap: 16px; width: min(100%, 386px); background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--primary-fill); padding: 25px; box-shadow: 0 12px 32px var(--shadow-soft); }
 .access-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.access-heading .theme-toggle { flex: none; }
 .access-panel h1 { font-size: 23px; font-weight: 730; }
 .access-panel .muted { font-size: 14px; overflow-wrap: anywhere; }
 .access-panel .muted svg { display: inline; }

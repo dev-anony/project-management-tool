@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { ArrowRight } from 'lucide-react'
 import './App.css'
 import Workspace from './pages/Workspace.jsx'
-import ThemeToggle from './components/ThemeToggle.jsx'
 import { apiRequest, presentPerson } from './services/projectApi.js'
 
 function subscribeToSetupLink(callback) {
@@ -16,7 +15,7 @@ function getSetupHash() {
 
 function AccessPanel({ title, children }) {
   return <main className="access-page"><section className="access-panel">
-    <div className="access-heading"><div className="wordmark"><img src="/laneform.svg" width="34" height="34" alt="" />Laneform<span>.</span></div><ThemeToggle /></div>
+    <div className="access-heading"><div className="wordmark"><img src="/laneform.svg" width="34" height="34" alt="" />Laneform<span>.</span></div></div>
     <h1>{title}</h1>{children}
   </section></main>
 }
