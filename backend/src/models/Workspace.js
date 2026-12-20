@@ -29,8 +29,11 @@ const issueSchema = new Schema({
   } },
 }, subdocument);
 
+export const projectBackgrounds = ['auto', 'blue', 'mint', 'violet', 'amber', 'rose'];
+
 const boardSchema = new Schema({
   name: { type: String, required: true, trim: true, maxlength: 42 },
+  background: { type: String, enum: projectBackgrounds, default: 'auto', required: true },
   nextIssue: positiveInteger,
   columns: { type: [columnSchema], castNonArrays: false },
   issues: { type: [issueSchema], required: true, default: undefined, castNonArrays: false },

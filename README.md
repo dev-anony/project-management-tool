@@ -16,6 +16,7 @@ An open-source trello/JIRA alternative for streamlining the product development 
 - Live board updates after saved changes, without refreshing the page
 - Ticket comments and recent activity history
 - Private in-app notifications for assignments and comment mentions
+- Per-project backgrounds with light and dark palettes
 - MongoDB persistence for issues, columns, and project membership
 
 ## Getting Started

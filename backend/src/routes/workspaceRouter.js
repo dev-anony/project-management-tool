@@ -62,7 +62,14 @@ router.put('/', async (req, res) => {
     if (!access || access.role === 'viewer') return forbidden(res);
     if (project.revision !== revision) return conflict(res);
 
-    const candidate = new Workspace({ _id: req.projectId, revision: revision + 1, workspace });
+    // Older clients omit the background. Keep the saved choice for those writes.
+    const background = project.workspace.background ?? 'auto';
+    if (access.role !== 'admin' && Object.hasOwn(workspace, 'background') && workspace.background !== background) return forbidden(res);
+    const candidate = new Workspace({
+      _id: req.projectId,
+      revision: revision + 1,
+      workspace: { background, ...workspace },
+    });
     await candidate.validate();
     const next = candidate.workspace.toObject();
     if (access.role === 'member' && !canEditIssues(project.workspace, next)) return forbidden(res);

@@ -92,3 +92,55 @@
   --status-green: #76cda1;
   --status-amber: #e6ac63;
 }
+
+[data-project-background="blue"] {
+  --project-canvas: #eef4fb;
+  --project-band: #e0edfa;
+  --project-stripe: #396da7;
+}
+[data-project-background="mint"] {
+  --project-canvas: #edf6f1;
+  --project-band: #dcefe5;
+  --project-stripe: #287b60;
+}
+[data-project-background="violet"] {
+  --project-canvas: #f2eff8;
+  --project-band: #eae2f6;
+  --project-stripe: #7855a3;
+}
+[data-project-background="amber"] {
+  --project-canvas: #f8f3ea;
+  --project-band: #f4e8d2;
+  --project-stripe: #905e25;
+}
+[data-project-background="rose"] {
+  --project-canvas: #faf0f2;
+  --project-band: #f5e1e7;
+  --project-stripe: #a1536f;
+}
+
+[data-theme="dark"] [data-project-background="blue"] {
+  --project-canvas: #171e26;
+  --project-band: #202d3b;
+  --project-stripe: #87b7ea;
+}
+[data-theme="dark"] [data-project-background="mint"] {
+  --project-canvas: #17211e;
+  --project-band: #1f3029;
+  --project-stripe: #82cdb0;
+}
+[data-theme="dark"] [data-project-background="violet"] {
+  --project-canvas: #211d28;
+  --project-band: #30263c;
+  --project-stripe: #c4a4ef;
+}
+[data-theme="dark"] [data-project-background="amber"] {
+  --project-canvas: #241f19;
+  --project-band: #332a1f;
+  --project-stripe: #e8bc80;
+}
+[data-theme="dark"] [data-project-background="rose"] {
+  --project-canvas: #251d21;
+  --project-band: #35262d;
+  --project-stripe: #eba6bb;
+}

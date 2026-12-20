@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Plus, SquareCheck, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Check, Plus, SquareCheck, Trash2, X } from 'lucide-react'
 import { apiRequest } from '../services/projectApi.js'
 import { issueKey, priorities, types } from '../services/workspaceStore.js'
 import IssueActivity from './IssueActivity.jsx'
+import { backgroundOptions, projectBackground } from '../services/projectBackground.js'
 
 function Modal({ title, kicker, onClose, busy, children }) {
   const ref = useRef(null)
@@ -85,6 +86,31 @@ export function NameDialog({ title, label, value, onClose, onSave, busy, locked 
       </form>
     </Modal>
   )
+}
+
+export function BackgroundDialog({ projectId, value, onClose, onSave, busy, locked }) {
+  const [choice, setChoice] = useState(value)
+  const [error, setError] = useState('')
+  return <Modal title="Project background" onClose={onClose} busy={busy}>
+    <form onSubmit={async (event) => {
+      event.preventDefault()
+      if (locked || choice === value) return
+      setError(await onSave(choice) || '')
+    }}>
+      <fieldset className="dialog-body background-options" aria-label="Background color" disabled={locked}>
+        {backgroundOptions.map(({ id, label }) => <label key={id} className="background-option" data-project-background={projectBackground(projectId, id)}>
+          <input type="radio" name="background" value={id} checked={choice === id} onChange={() => { setChoice(id); setError('') }} />
+          <span className="background-swatch" aria-hidden="true">{choice === id && <Check size={18} />}</span>
+          <span>{label}</span>
+        </label>)}
+        {error && <p className="field-error wide" role="alert">{error}</p>}
+      </fieldset>
+      <footer className="dialog-footer">
+        <button type="button" className="button secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button className="button primary" type="submit" disabled={locked || choice === value}>{busy ? 'Saving...' : 'Save background'}</button>
+      </footer>
+    </form>
+  </Modal>
 }
 
 function suggestedKey(name) {

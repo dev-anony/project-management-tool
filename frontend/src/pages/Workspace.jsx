@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { arrayMove } from '@dnd-kit/sortable'
-import { ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Command, Ellipsis, Kanban, LayoutGrid, List, LogOut, Menu, Plus, Search, SlidersHorizontal, Sparkles, Users, X } from 'lucide-react'
+import { ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Command, Ellipsis, Kanban, LayoutGrid, List, LogOut, Menu, Palette, Plus, Search, SlidersHorizontal, Sparkles, Users, X } from 'lucide-react'
 import WorkspaceBoard, { IssueList, WorkspaceSummary } from '../components/WorkspaceBoard.jsx'
-import { CreateProjectDialog, IssueDialog, NameDialog } from '../components/WorkspaceDialogs.jsx'
+import { BackgroundDialog, CreateProjectDialog, IssueDialog, NameDialog } from '../components/WorkspaceDialogs.jsx'
 import ProjectPeople from '../components/ProjectPeople.jsx'
 import MyWork from '../components/MyWork.jsx'
 import NotificationInbox from '../components/NotificationInbox.jsx'
 import ThemeToggle from '../components/ThemeToggle.jsx'
 import { fetchWorkspace, issueKey, moveIssue, priorities, putWorkspace, types } from '../services/workspaceStore.js'
 import { apiRequest, presentPerson, roleLabels } from '../services/projectApi.js'
+import { projectBackground } from '../services/projectBackground.js'
 
 const tabs = [
   { name: 'Board', Icon: Kanban },
@@ -342,7 +343,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
         <div className="sidebar-footer"><div className="local-mark" aria-hidden="true"><LayoutGrid size={15} /></div><div><strong>Studio workspace</strong><span>{!projectId ? 'No projects' : connection.state === 'saving' ? 'Saving...' : connection.state === 'loading' ? 'Connecting...' : connection.state === 'connected' ? (liveConnected ? 'Live updates on' : 'Live updates offline') : 'Not synced'}</span></div></div>
       </aside>
 
-      <main className="workspace-main">
+      <main className="workspace-main" data-project-background={projectId && !isPersonal ? projectBackground(projectId, workspace?.background) : undefined}>
         <div className="workspace-header">
           <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={13} />{isPersonal ? <span>My Work</span> : <><span>Projects</span>{projectId && <><ChevronRight size={13} /><span>{name}</span></>}</>}</div>
           <div className="project-heading">
@@ -350,7 +351,10 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
             <div className="project-heading-text"><h1>{isPersonal ? 'My Work' : name}</h1>{!isPersonal && projectId && <p>Software project · {projectKey}</p>}</div>
             {!isPersonal && canManage && <div className="popover-anchor project-options">
               <button type="button" className="icon-button outlined" disabled={locked} aria-label="Project actions" title="Project actions" aria-expanded={menu === 'project'} onClick={() => setMenu(menu === 'project' ? null : 'project')}><Ellipsis size={20} /></button>
-              {menu === 'project' && <div className="popover"><button type="button" onClick={() => openDialog({ type: 'renameProject' })}>Rename project</button></div>}
+              {menu === 'project' && <div className="popover">
+                <button type="button" onClick={() => openDialog({ type: 'renameProject' })}>Rename project</button>
+                <button type="button" onClick={() => openDialog({ type: 'background' })}><Palette size={16} /> Project background</button>
+              </div>}
             </div>}
           </div>
         </div>
@@ -383,6 +387,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
       {activeDialog?.type === 'issue' && <IssueDialog issue={issues.find((issue) => issue.id === activeDialog.id)} projectId={projectId} projectKey={projectKey} columnId={activeDialog.columnId} columns={columns} people={people} userId={user.id} busy={busy} locked={locked} commentRevision={commentRevision} boardRevision={announcedRevision} canComment={role === 'admin' || role === 'member'} onClose={closeDialog} onSave={saveIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
       {(dialog?.type === 'addColumn' || dialog?.type === 'renameColumn') && <NameDialog title={dialog.id ? 'Rename column' : 'Add column'} label="Column name" value={columns.find((column) => column.id === dialog.id)?.name} busy={busy} locked={locked} onClose={closeDialog} onSave={saveColumn} />}
       {dialog?.type === 'renameProject' && <NameDialog title="Rename project" label="Project name" value={name} busy={busy} locked={locked} onClose={closeDialog} onSave={(value) => saveAndClose({ ...workspace, name: value })} />}
+      {dialog?.type === 'background' && <BackgroundDialog projectId={projectId} value={workspace?.background ?? 'auto'} busy={busy} locked={locked} onClose={closeDialog} onSave={(background) => saveAndClose({ ...workspace, background })} />}
     </div>
   )
 }

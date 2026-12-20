@@ -26,6 +26,7 @@ test('validates board structure and issue references', async () => {
   const validate = (workspace) => new Workspace({ _id: 'studio', revision: 1, workspace }).validate();
   await validate(board);
   await assert.rejects(validate({ ...board, columns: [] }), { name: 'ValidationError' });
+  await assert.rejects(validate({ ...board, background: '#000000' }), { name: 'ValidationError' });
   await assert.rejects(validate({ ...board, columns: [...board.columns, { id: 'dupe', name: 'DONE', tone: 'blue' }] }), { name: 'ValidationError' });
   await assert.rejects(validate({ ...board, issues: [{ ...board.issues[0], columnId: 'missing' }] }), { name: 'ValidationError' });
   await assert.rejects(validate({ ...board, issues: [{ ...board.issues[0], dueDate: '2026-02-30' }] }), { name: 'ValidationError' });
@@ -241,6 +242,8 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal((await request('workspace', { cookie: platformAdmin })).status, 403);
   assert.equal((await request('workspace', { cookie: viewer })).status, 200);
   assert.equal((await put(board, 1, viewer)).status, 403);
+  assert.equal((await put({ ...board, background: 'mint' }, 1, member)).status, 403);
+  assert.equal((await put({ ...board, background: 'invalid' }, 1, admin)).status, 400);
   assert.equal((await put({ ...board, name: 'Changed' }, 1, member)).status, 403);
   assert.equal((await put({ ...board, issues: [] }, 1, member)).status, 403);
   assert.equal((await put({ ...board, issues: [{ ...board.issues[0], assignee: new mongoose.Types.ObjectId().toString() }] }, 1, member)).status, 400);
@@ -322,7 +325,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.deepEqual(await (await request('projects/mine', { cookie: viewer })).json(), { items: [] });
   viewerEvents.close();
   assert.equal((await put({ ...moved, columns: [] }, 2, admin)).status, 400);
-  assert.equal((await put({ ...moved, columns: board.columns.toReversed() }, 2, admin)).status, 200);
+  assert.equal((await put({ ...moved, background: 'mint', columns: board.columns.toReversed() }, 2, admin)).status, 200);
   await assertRevision(memberEvents, 3);
   assert.equal((await request(personalPath, { method: 'PUT', body: { workspace: personalBoard.workspace, revision: 2 }, cookie: member })).status, 200);
   await assertRevision(personalEvents, 3);
@@ -334,6 +337,8 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal(snapshot.revision, 3);
   assert.equal(snapshot.workspace.columns[0].id, 'done');
   assert.equal(snapshot.workspace.issues[0].columnId, 'done');
+  assert.equal(snapshot.workspace.background, 'mint');
+  assert.equal((await (await request(personalPath, { cookie: member })).json()).workspace.background, 'auto');
   assert.equal(snapshot.workspace.issues[0].comments, undefined);
   const activity = await (await request(activityPath, { cookie: viewer })).json();
   assert.equal(activity.hasMore, false);
@@ -368,11 +373,14 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal(afterRemoval.workspace.issues[0].assignee, '');
   assert.equal((await addPerson(memberEmail, 'member')).status, 201);
   assert.equal((await request('workspace', { cookie: member })).status, 200);
-  const reassigned = { ...afterRemoval.workspace, issues: afterRemoval.workspace.issues.map((issue) => ({ ...issue, assignee: memberData.user.id })) };
+  const { background, ...olderSnapshot } = afterRemoval.workspace;
+  const reassigned = { ...olderSnapshot, issues: olderSnapshot.issues.map((issue) => ({ ...issue, assignee: memberData.user.id })) };
   assert.equal((await put(reassigned, 3, admin)).status, 409);
   assert.deepEqual(await inbox(member), { items: [], unread: 0 });
   assert.equal((await put(reassigned, 4, admin)).status, 200);
-  assert.equal((await put(reassigned, 5, admin)).status, 200);
+  const olderSave = await put(reassigned, 5, member);
+  assert.equal(olderSave.status, 200);
+  assert.equal((await olderSave.json()).workspace.background, background);
   const assignmentInbox = await inbox(member);
   assert.equal(assignmentInbox.unread, 1);
   assert.equal(assignmentInbox.items.length, 1);

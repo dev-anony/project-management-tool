@@ -57,6 +57,11 @@
 .local-mark { display: grid; place-items: center; width: 30px; height: 30px; background: var(--surface); color: var(--muted); }
 
 .workspace-main { min-width: 0; display: flex; flex-direction: column; }
+.workspace-main[data-project-background] { background: var(--project-canvas); }
+.workspace-main[data-project-background] .workspace-header,
+.workspace-main[data-project-background] .project-tabs { background: var(--project-band); }
+.workspace-main[data-project-background] .workspace-header { box-shadow: inset 0 3px var(--project-stripe); }
+.workspace-main[data-project-background] .project-heading .project-mark { background: var(--project-band); color: var(--project-stripe); border-color: var(--project-stripe); }
 .workspace-header { padding: 18px var(--gutter) 14px; }
 .breadcrumbs, .project-heading, .project-tabs, .tab, .view-toolbar, .view-heading, .toolbar-actions { display: flex; align-items: center; }
 .breadcrumbs { gap: 7px; font-size: 12px; color: var(--muted); min-height: 18px; margin-bottom: 12px; }
@@ -232,6 +237,12 @@
 .field input, .field textarea, .field select { border: 1px solid var(--control-line); background: var(--panel); color: var(--ink); min-width: 0; width: 100%; padding: 7px 8px; font-weight: 450; font-size: 13px; min-height: 34px; }
 .field textarea { resize: vertical; }
 .dialog-footer { justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line); }
+.background-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.background-option { position: relative; display: grid; gap: 5px; min-width: 0; color: var(--secondary-ink); font-size: 12px; font-weight: 650; cursor: pointer; }
+.background-option input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
+.background-swatch { display: grid; place-items: center; min-height: 40px; background: var(--project-band); color: var(--ink); border: 1px solid var(--line); border-top: 3px solid var(--project-stripe); }
+.background-option input:checked + .background-swatch { box-shadow: inset 0 0 0 2px var(--project-stripe); }
+.background-option input:focus-visible + .background-swatch { outline: 2px solid var(--focus); outline-offset: 2px; }
 .delete-issue { margin-right: auto; }
 .danger-text, .field-error { color: var(--danger-ink); }
 .field-error { font-size: 12px; margin-top: 5px; }
