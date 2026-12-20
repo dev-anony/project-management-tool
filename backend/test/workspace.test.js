@@ -96,6 +96,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   await Workspace.create({ _id: 'studio', revision: 1, workspace: board, invites: [invite, oldInvite.invite] });
   assert.equal((await request('workspace')).status, 401);
   assert.equal((await request('projects/studio/events')).status, 401);
+  assert.equal((await request('projects/mine')).status, 401);
   const activityPath = 'projects/studio/issues/issue-1/activity';
   const commentPath = 'projects/studio/issues/issue-1/comments';
   assert.equal((await request(activityPath)).status, 401);
@@ -182,6 +183,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   const newcomer = await (await request('auth/me', { cookie: member })).json();
   assert.equal(newcomer.user.email, memberEmail);
   assert.deepEqual(newcomer.projects, []);
+  assert.deepEqual(await (await request('projects/mine', { cookie: member })).json(), { items: [] });
   assert.equal(newcomer.canCreateProjects, true);
   assert.equal((await request('workspace', { cookie: member })).status, 403);
   assert.equal((await request('projects/studio/events', { cookie: member })).status, 403);
@@ -264,7 +266,13 @@ test('project access, account setup, role enforcement, and board persistence', {
   const personalPath = `projects/${personalProject.id}`;
   const personalBoard = await (await request(personalPath, { cookie: member })).json();
   const savedPersonal = await request(personalPath, {
-    method: 'PUT', body: { workspace: { ...personalBoard.workspace, name: 'Updated Personal Board' }, revision: 1 }, cookie: member,
+    method: 'PUT', body: { workspace: {
+      ...personalBoard.workspace, name: 'Updated Personal Board', nextIssue: 3,
+      issues: [
+        { ...board.issues[0], title: 'Personal deadline', dueDate: '2027-01-15', columnId: 'todo', assignee: memberData.user.id },
+        { ...board.issues[0], id: 'issue-2', number: 2, title: 'Not assigned to me', columnId: 'todo' },
+      ],
+    }, revision: 1 }, cookie: member,
   });
   assert.equal(savedPersonal.status, 200);
   await assertRevision(personalEvents, 2);
@@ -273,6 +281,15 @@ test('project access, account setup, role enforcement, and board persistence', {
   await Promise.all(results.map((response) => response.json()));
   await assertRevision(memberEvents, 2);
   await assertRevision(viewerEvents, 2);
+  const myWork = await request('projects/mine', { cookie: member });
+  assert.equal(myWork.status, 200);
+  assert.equal(myWork.headers.get('cache-control'), 'no-store');
+  const assigned = (await myWork.json()).items.sort((a, b) => a.project.key.localeCompare(b.project.key));
+  assert.deepEqual(assigned, [
+    { id: 'issue-1', number: 1, title: 'Personal deadline', priority: 'Medium', dueDate: '2027-01-15', status: 'To do', completed: false, project: { id: personalProject.id, name: 'Updated Personal Board', key: 'ME' } },
+    { id: 'issue-1', number: 1, title: 'First issue', priority: 'Medium', dueDate: '', status: 'Done', completed: true, project: { id: 'studio', name: 'Test project', key: 'PS' } },
+  ]);
+  assert.deepEqual(await (await request('projects/mine', { cookie: viewer })).json(), { items: [] });
   viewerEvents.close();
   assert.equal((await put({ ...moved, columns: [] }, 2, admin)).status, 400);
   assert.equal((await put({ ...moved, columns: board.columns.toReversed() }, 2, admin)).status, 200);
@@ -317,6 +334,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   reconnected.close();
   assert.equal((await request('workspace', { cookie: member })).status, 403);
   const afterRemoval = await (await request('workspace', { cookie: admin })).json();
+  assert.deepEqual(await (await request('projects/mine', { cookie: member })).json(), { items: [] });
   assert.equal(afterRemoval.workspace.issues[0].assignee, '');
   assert.equal((await addPerson(memberEmail, 'member')).status, 201);
   assert.equal((await request('workspace', { cookie: member })).status, 200);

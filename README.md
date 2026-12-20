@@ -12,7 +12,7 @@ An open-source trello/JIRA alternative for streamlining the product development 
 
 ## Tech Features
 - Self-service account signup and project roles
-- Kanban board, issue list, summary, and For you
+- Kanban board, issue list, project summary, and cross-project My Work
 - Live board updates after saved changes, without refreshing the page
 - Ticket comments and recent activity history
 - MongoDB persistence for issues, columns, and project membership

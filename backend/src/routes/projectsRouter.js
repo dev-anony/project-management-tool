@@ -11,6 +11,27 @@ router.get('/', requireSession, async (req, res) => {
   return res.set('Cache-Control', 'no-store').json({ projects: await listProjects(req.user._id) });
 });
 
+router.get('/mine', requireSession, async (req, res) => {
+  const assigned = String(req.user._id);
+  const projects = await Workspace.aggregate([
+    { $match: { 'members.userId': req.user._id, 'workspace.issues.assignee': assigned } },
+    { $project: {
+      key: 1, name: '$workspace.name', columns: '$workspace.columns',
+      issues: { $filter: { input: '$workspace.issues', cond: { $eq: ['$$this.assignee', assigned] } } },
+    } },
+  ]);
+  const items = projects.flatMap((project) => {
+    const statuses = new Map(project.columns.map((column) => [column.id, column]));
+    return project.issues.map(({ id, number, title, priority, dueDate, columnId }) => ({
+      id, number, title, priority, dueDate: dueDate || '',
+      status: statuses.get(columnId)?.name ?? 'Unknown status',
+      completed: statuses.get(columnId)?.tone === 'green',
+      project: { id: project._id, name: project.name, key: project.key ?? 'PS' },
+    }));
+  });
+  return res.set('Cache-Control', 'no-store').json({ items });
+});
+
 router.post('/', requireSession, express.json({ limit: '8kb' }), async (req, res) => {
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
   const key = typeof req.body?.key === 'string' ? req.body.key.trim().toUpperCase() : '';

@@ -12,6 +12,7 @@ Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env
 | `POST /api/auth/resend-verification` | Resend verification after checking the Firebase account password |
 | `POST /api/auth/accept-invite` | Redeem a legacy or CLI-generated project setup link |
 | `GET /api/projects` | List projects the signed-in user belongs to |
+| `GET /api/projects/mine` | List issues assigned to the signed-in user across projects they can access |
 | `POST /api/projects` | Any signed-in user; create a project and become its admin |
 | `GET /api/projects/:projectId` | Project members |
 | `GET /api/projects/:projectId/events` | Project members; server-sent revision updates |

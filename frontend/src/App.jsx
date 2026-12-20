@@ -71,6 +71,8 @@ function App() {
   const [session, setSession] = useState(undefined)
   const [error, setError] = useState('')
   const [activeProjectId, setActiveProjectId] = useState(() => new URLSearchParams(location.search).get('project'))
+  const [incomingIssue, setIncomingIssue] = useState(null)
+  const clearIncomingIssue = useCallback(() => setIncomingIssue(null), [])
   const [accountMode, setAccountMode] = useState('login')
   const setup = new URLSearchParams(useSyncExternalStore(subscribeToSetupLink, getSetupHash).slice(1))
   const invite = setup.get('invite')
@@ -94,11 +96,13 @@ function App() {
     window.dispatchEvent(new Event('hashchange'))
   }
 
-  function selectProject(id) {
+  function selectProject(id, issueId) {
     const url = new URL(location.href)
     url.searchParams.set('project', id)
     history.replaceState(history.state, '', url)
+    setIncomingIssue(issueId ? { projectId: id, issueId } : null)
     setActiveProjectId(id)
+    if (issueId && !session.projects.some((entry) => entry.id === id)) refreshSession()
   }
 
   function projectCreated(project) {
@@ -131,7 +135,7 @@ function App() {
   if (!session && error) return <AccessPanel title="Unable to connect"><p role="alert" className="field-error">{error}</p><button className="button secondary" onClick={refreshSession}>Try again</button></AccessPanel>
   if (!session) return <AccountForm key={accountMode} mode={accountMode} onSuccess={refreshSession} onSwitch={() => setAccountMode((current) => current === 'login' ? 'signup' : 'login')} />
   const project = session.projects.find((entry) => entry.id === activeProjectId) ?? session.projects[0]
-  return <Workspace key={`${session.user.id}:${project?.id ?? ''}`} user={presentPerson(session.user)} project={project} projects={session.projects} onProjectSelect={selectProject} onProjectCreated={projectCreated} onProjectChanged={projectChanged} onAccessChanged={refreshSession} onSignOut={signOut} signingOut={signingOut} sessionError={error} />
+  return <Workspace key={`${session.user.id}:${project?.id ?? ''}`} user={presentPerson(session.user)} project={project} projects={session.projects} initialIssueId={incomingIssue?.projectId === project?.id ? incomingIssue?.issueId : undefined} onInitialIssueHandled={clearIncomingIssue} onProjectSelect={selectProject} onProjectCreated={projectCreated} onProjectChanged={projectChanged} onAccessChanged={refreshSession} onSignOut={signOut} signingOut={signingOut} sessionError={error} />
 }
 
 export default App

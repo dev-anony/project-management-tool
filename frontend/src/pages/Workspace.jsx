@@ -4,6 +4,7 @@ import { ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Command,
 import WorkspaceBoard, { IssueList, WorkspaceSummary } from '../components/WorkspaceBoard.jsx'
 import { CreateProjectDialog, IssueDialog, NameDialog } from '../components/WorkspaceDialogs.jsx'
 import ProjectPeople from '../components/ProjectPeople.jsx'
+import MyWork from '../components/MyWork.jsx'
 import { fetchWorkspace, issueKey, moveIssue, priorities, putWorkspace, types } from '../services/workspaceStore.js'
 import { apiRequest, presentPerson, roleLabels } from '../services/projectApi.js'
 
@@ -21,7 +22,7 @@ function ProjectMark() {
 const emptyColumns = []
 const emptyIssues = []
 
-export default function Workspace({ user, project, projects, onProjectSelect, onProjectCreated, onProjectChanged, onAccessChanged, onSignOut, signingOut, sessionError }) {
+export default function Workspace({ user, project, projects, initialIssueId, onInitialIssueHandled, onProjectSelect, onProjectCreated, onProjectChanged, onAccessChanged, onSignOut, signingOut, sessionError }) {
   const [workspace, setWorkspace] = useState(null)
   const [people, setPeople] = useState([])
   const [connection, setConnection] = useState({ state: 'loading', message: '' })
@@ -50,11 +51,11 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
   const locked = role === 'viewer' || signingOut || busy || connection.state === 'loading' || connection.state === 'offline' || connection.state === 'conflict'
   const filterCount = Object.values(filters).filter(Boolean).length
   const term = query.trim().toLowerCase()
-  const isPersonal = view === 'For you'
+  const isPersonal = view === 'My Work'
   const isPeople = view === 'People' && canManage
   const visibleIssues = issues.filter((issue) => {
     const matchesSearch = !term || [issueKey(issue, projectKey), issue.title, issue.label, issue.description, people.find((person) => person.id === issue.assignee)?.name].some((text) => text?.toLowerCase().includes(term))
-    return matchesSearch && (!filters.type || filters.type === issue.type) && (!filters.priority || filters.priority === issue.priority) && (!filters.assignee || filters.assignee === (issue.assignee || 'unassigned')) && (!isPersonal || issue.assignee === user.id)
+    return matchesSearch && (!filters.type || filters.type === issue.type) && (!filters.priority || filters.priority === issue.priority) && (!filters.assignee || filters.assignee === (issue.assignee || 'unassigned'))
   })
 
   const applySnapshot = useCallback((snapshot) => {
@@ -64,6 +65,10 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
     onProjectChanged(projectId, snapshot.workspace.name, snapshot.role)
     if (snapshot.role !== 'admin') setView((current) => current === 'People' ? 'Board' : current)
   }, [projectId, onProjectChanged])
+
+  const incomingIssue = initialIssueId && issues.find((issue) => issue.id === initialIssueId)
+  const activeDialog = dialog ?? (incomingIssue ? { type: 'issue', id: incomingIssue.id } : null)
+  const missingIssue = initialIssueId && connection.state === 'connected' && !incomingIssue
 
   useEffect(() => {
     if (!projectId) return
@@ -102,7 +107,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
   }, [projectId, onAccessChanged])
 
   // Keep a drag or open editor on its original revision so a stale save is rejected.
-  const canSync = !dialog && !dragging && !signingOut && ['connected', 'error'].includes(connection.state)
+  const canSync = !activeDialog && !dragging && !signingOut && ['connected', 'error'].includes(connection.state)
   useEffect(() => {
     if (!projectId || !canSync || revision.current === null || announcedRevision <= revision.current) return
     const controller = new AbortController()
@@ -201,7 +206,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
 
   function navigate(next) {
     setDragging(false)
-    if (isPersonal !== (next === 'For you')) {
+    if (isPersonal !== (next === 'My Work')) {
       setFilters({ type: '', priority: '', assignee: '' })
       setQuery('')
     }
@@ -223,7 +228,18 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
 
   const openIssue = (id) => openDialog({ type: 'issue', id })
   const createIssue = (columnId) => openDialog({ type: 'issue', columnId })
-  const closeDialog = () => setDialog(null)
+  const closeDialog = () => { setDialog(null); onInitialIssueHandled() }
+
+  function openAssignedIssue(id, issueId) {
+    if (id === projectId && issues.some((issue) => issue.id === issueId)) {
+      navigate('Board')
+      openIssue(issueId)
+    } else {
+      if (id === projectId) navigate('Board')
+      onProjectSelect(id, issueId)
+      if (id === projectId) refresh()
+    }
+  }
 
   function toggleProfile() {
     setProfileMembership(null)
@@ -290,7 +306,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
           <button type="button" className="wordmark" onClick={() => navigate('Board')} aria-label="Laneform home"><img src="/laneform.svg" width="32" height="32" alt="" />Laneform<span>.</span></button>
         </div>
         <div className="topbar-main">
-          <div className="global-search" hidden={isPeople || !projectId}>
+          <div className="global-search" hidden={isPeople || (!isPersonal && !projectId)}>
             <Search size={17} aria-hidden="true" />
             <input ref={searchRef} type="search" aria-label="Search issues" placeholder="Search issues..." value={query} onChange={(event) => setQuery(event.target.value)} />
             {query ? <button type="button" className="icon-button search-clear" aria-label="Clear search" onClick={() => { setQuery(''); searchRef.current?.focus() }}><X size={14} /></button> : <span className="search-shortcut" aria-hidden="true"><Command size={12} /> K</span>}
@@ -300,7 +316,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
             <span className="top-divider" />
             <div className="popover-anchor">
               <button type="button" className={`avatar profile ${user.tone}`} title={user.name} aria-label={`Account: ${user.name}`} aria-expanded={menu === 'profile'} onClick={toggleProfile}>{user.initials}</button>
-              {menu === 'profile' && <div className="popover profile-popover"><div><strong>{user.name}</strong><span>{roleLabels[profileMembership?.role] ? `${roleLabels[profileMembership.role]} in ${profileMembership.name}` : user.email}</span></div>{projectId && <button type="button" onClick={() => navigate('For you')}><Sparkles size={16} /> My issues</button>}<button type="button" disabled={busy || signingOut} onClick={onSignOut}><LogOut size={16} /> Sign out</button></div>}
+              {menu === 'profile' && <div className="popover profile-popover"><div><strong>{user.name}</strong><span>{roleLabels[profileMembership?.role] ? `${roleLabels[profileMembership.role]} in ${profileMembership.name}` : user.email}</span></div><button type="button" onClick={() => navigate('My Work')}><Sparkles size={16} /> My Work</button><button type="button" disabled={busy || signingOut} onClick={onSignOut}><LogOut size={16} /> Sign out</button></div>}
             </div>
           </div>
         </div>
@@ -310,7 +326,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
       <aside className={`sidebar${mobileNav ? ' sidebar-open' : ''}`} aria-label="Workspace navigation">
         <div className="sidebar-main">
           <div className="sidebar-label">Workspace</div>
-          {projectId && <button type="button" className={`nav-item${isPersonal ? ' selected' : ''}`} aria-current={isPersonal ? 'page' : undefined} onClick={() => navigate('For you')}><Sparkles size={17} /> For you</button>}
+          <button type="button" className={`nav-item${isPersonal ? ' selected' : ''}`} aria-current={isPersonal ? 'page' : undefined} onClick={() => navigate('My Work')}><Sparkles size={17} /> My Work</button>
           <div className="sidebar-label projects-label"><span>Projects</span><button type="button" className="icon-button" aria-label="Create project" title="Create project" disabled={busy || signingOut} onClick={() => { setMobileNav(false); openDialog({ type: 'createProject' }) }}><Plus size={16} /></button></div>
           {projects.map((entry) => {
             const selected = entry.id === projectId && !isPersonal
@@ -322,10 +338,10 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
 
       <main className="workspace-main">
         <div className="workspace-header">
-          <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={13} />{isPersonal ? <span>For you</span> : <><span>Projects</span>{projectId && <><ChevronRight size={13} /><span>{name}</span></>}</>}</div>
+          <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={13} />{isPersonal ? <span>My Work</span> : <><span>Projects</span>{projectId && <><ChevronRight size={13} /><span>{name}</span></>}</>}</div>
           <div className="project-heading">
             {isPersonal ? <span className="project-mark"><Sparkles size={22} /></span> : <ProjectMark />}
-            <div className="project-heading-text"><h1>{isPersonal ? 'For you' : name}</h1>{projectId && <p>{isPersonal ? `${user.name} · ${name}` : `Software project · ${projectKey}`}</p>}</div>
+            <div className="project-heading-text"><h1>{isPersonal ? 'My Work' : name}</h1>{!isPersonal && projectId && <p>Software project · {projectKey}</p>}</div>
             {!isPersonal && canManage && <div className="popover-anchor project-options">
               <button type="button" className="icon-button outlined" disabled={locked} aria-label="Project actions" title="Project actions" aria-expanded={menu === 'project'} onClick={() => setMenu(menu === 'project' ? null : 'project')}><Ellipsis size={20} /></button>
               {menu === 'project' && <div className="popover"><button type="button" onClick={() => openDialog({ type: 'renameProject' })}>Rename project</button></div>}
@@ -335,18 +351,19 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
         {projectId && !isPersonal && <nav className="project-tabs" aria-label="Project views">{tabs.filter(({ name }) => name !== 'People' || canManage).map((tab) => <button type="button" key={tab.name} className={view === tab.name ? 'tab active' : 'tab'} aria-current={view === tab.name ? 'page' : undefined} onClick={() => navigate(tab.name)}><tab.Icon size={17} />{tab.name}</button>)}</nav>}
 
         {sessionError && <div className="storage-warning" role="alert">{sessionError}</div>}
-        {!projectId ? <div className="empty-view"><LayoutGrid size={24} /><h2>No projects yet</h2><button type="button" className="button primary" onClick={() => openDialog({ type: 'createProject' })}><Plus size={16} /> Create project</button></div> : isPeople ? <ProjectPeople projectId={projectId} userId={user.id} onChange={refresh} onAccessChanged={onAccessChanged} /> : <div className="view-content">
+        {missingIssue && <div className="storage-warning" role="status">This issue is no longer available. <button className="text-button" type="button" onClick={onInitialIssueHandled}>Dismiss</button></div>}
+        {isPersonal ? <MyWork query={query} onOpen={openAssignedIssue} onAccessChanged={onAccessChanged} disabled={busy || signingOut} /> : !projectId ? <div className="empty-view"><LayoutGrid size={24} /><h2>No projects yet</h2><button type="button" className="button primary" onClick={() => openDialog({ type: 'createProject' })}><Plus size={16} /> Create project</button></div> : isPeople ? <ProjectPeople projectId={projectId} userId={user.id} onChange={refresh} onAccessChanged={onAccessChanged} /> : <div className="view-content">
           <div className="view-toolbar">
-            <div className="view-heading"><h2>{isPersonal ? 'Assigned to me' : view === 'Board' ? 'Project board' : view === 'List' ? 'All issues' : 'Project summary'}</h2><span className="view-count">{visibleIssues.length} {visibleIssues.length === 1 ? 'issue' : 'issues'}</span></div>
+            <div className="view-heading"><h2>{view === 'Board' ? 'Project board' : view === 'List' ? 'All issues' : 'Project summary'}</h2><span className="view-count">{visibleIssues.length} {visibleIssues.length === 1 ? 'issue' : 'issues'}</span></div>
             <div className="toolbar-actions">
-              <div className="team-avatars" aria-label="Project team">{people.slice(0, 5).map((person) => <button key={person.id} type="button" className={`avatar ${person.tone}`} title={`Filter by ${person.name}`} aria-label={`Filter by ${person.name}`} aria-pressed={filters.assignee === person.id} onClick={() => setFilters({ ...filters, assignee: filters.assignee === person.id ? '' : person.id })} disabled={isPersonal && person.id !== user.id}>{person.initials}</button>)}</div>
+              <div className="team-avatars" aria-label="Project team">{people.slice(0, 5).map((person) => <button key={person.id} type="button" className={`avatar ${person.tone}`} title={`Filter by ${person.name}`} aria-label={`Filter by ${person.name}`} aria-pressed={filters.assignee === person.id} onClick={() => setFilters({ ...filters, assignee: filters.assignee === person.id ? '' : person.id })}>{person.initials}</button>)}</div>
               <div className="popover-anchor">
                 <button type="button" className={`button secondary filter-button${filterCount ? ' filtering' : ''}`} aria-expanded={menu === 'filters'} onClick={() => setMenu(menu === 'filters' ? null : 'filters')}><SlidersHorizontal size={16} /> Filter{filterCount ? <span className="filter-count">{filterCount}</span> : <ChevronDown size={13} />}</button>
                 {menu === 'filters' && <div className="popover filter-popover">
                   <div className="filter-header"><strong>Filters</strong><button type="button" className="text-button" disabled={!filterCount} onClick={() => setFilters({ type: '', priority: '', assignee: '' })}>Clear all</button></div>
                   <label className="field">Issue type<select value={filters.type} onChange={(event) => setFilters({ ...filters, type: event.target.value })}><option value="">Any type</option>{types.map((type) => <option key={type}>{type}</option>)}</select></label>
                   <label className="field">Priority<select value={filters.priority} onChange={(event) => setFilters({ ...filters, priority: event.target.value })}><option value="">Any priority</option>{priorities.map((priority) => <option key={priority}>{priority}</option>)}</select></label>
-                  {!isPersonal && <label className="field">Assignee<select value={filters.assignee} onChange={(event) => setFilters({ ...filters, assignee: event.target.value })}><option value="">Anyone</option><option value="unassigned">Unassigned</option>{people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
+                  <label className="field">Assignee<select value={filters.assignee} onChange={(event) => setFilters({ ...filters, assignee: event.target.value })}><option value="">Anyone</option><option value="unassigned">Unassigned</option>{people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
                   <button type="button" className="button primary filter-done" onClick={() => setMenu(null)}><Check size={15} /> Done</button>
                 </div>}
               </div>
@@ -357,7 +374,7 @@ export default function Workspace({ user, project, projects, onProjectSelect, on
         </div>}
       </main>
       {dialog?.type === 'createProject' && <CreateProjectDialog onClose={closeDialog} onCreated={onProjectCreated} onAccessChanged={onAccessChanged} />}
-      {dialog?.type === 'issue' && <IssueDialog issue={issues.find((issue) => issue.id === dialog.id)} projectId={projectId} projectKey={projectKey} columnId={dialog.columnId} columns={columns} people={people} busy={busy} locked={locked} commentRevision={commentRevision} boardRevision={announcedRevision} canComment={role === 'admin' || role === 'member'} onClose={closeDialog} onSave={saveIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
+      {activeDialog?.type === 'issue' && <IssueDialog issue={issues.find((issue) => issue.id === activeDialog.id)} projectId={projectId} projectKey={projectKey} columnId={activeDialog.columnId} columns={columns} people={people} busy={busy} locked={locked} commentRevision={commentRevision} boardRevision={announcedRevision} canComment={role === 'admin' || role === 'member'} onClose={closeDialog} onSave={saveIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
       {(dialog?.type === 'addColumn' || dialog?.type === 'renameColumn') && <NameDialog title={dialog.id ? 'Rename column' : 'Add column'} label="Column name" value={columns.find((column) => column.id === dialog.id)?.name} busy={busy} locked={locked} onClose={closeDialog} onSave={saveColumn} />}
       {dialog?.type === 'renameProject' && <NameDialog title="Rename project" label="Project name" value={name} busy={busy} locked={locked} onClose={closeDialog} onSave={(value) => saveAndClose({ ...workspace, name: value })} />}
     </div>
