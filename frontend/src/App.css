@@ -115,8 +115,8 @@
 .board-scroll.is-panning { cursor: grabbing; user-select: none; }
 .board-locked .draggable-issue .issue-open { cursor: pointer; }
 .board-locked .column-drag-surface { cursor: default; }
-.board-track { display: flex; align-items: flex-start; gap: 13px; min-height: max(420px, calc(100dvh - 321px)); }
-.board-column { --lane-accent: var(--status-neutral); --lane-tint: var(--surface); flex: 1 0 219px; min-width: 219px; max-width: 310px; min-height: clamp(280px, calc(100dvh - 365px), 360px); display: flex; flex-direction: column; background: var(--lane); border: 1px solid var(--line); border-top: 3px solid var(--lane-accent); padding: 0 9px 9px; }
+.board-track { --column-width: 232px; display: flex; align-items: flex-start; gap: 13px; min-height: max(420px, calc(100dvh - 321px)); }
+.board-column { --lane-accent: var(--status-neutral); --lane-tint: var(--surface); flex: 0 0 var(--column-width); min-width: 0; min-height: clamp(280px, calc(100dvh - 365px), 360px); display: flex; flex-direction: column; background: var(--lane); border: 1px solid var(--line); border-top: 3px solid var(--lane-accent); padding: 0 9px 9px; }
 .board-column[data-tone="blue"] { --lane-accent: var(--status-blue); --lane-tint: var(--info-surface); }
 .board-column[data-tone="violet"] { --lane-accent: var(--status-violet); --lane-tint: var(--violet-surface); }
 .board-column[data-tone="green"] { --lane-accent: var(--status-green); --lane-tint: var(--success-surface); }
@@ -298,7 +298,6 @@
   .view-heading h2 { font-size: 16px; }
   .toolbar-actions { gap: 8px; }
   .team-avatars { display: none; }
-  .board-column { flex: 0 0 232px; min-width: 232px; }
   .board-track { min-height: 444px; }
   .summary-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
