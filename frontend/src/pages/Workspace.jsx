@@ -269,6 +269,18 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
     }
   }
 
+  function createSubtask(parentId, title) {
+    const parent = issues.find((issue) => issue.id === parentId && !issue.parentId)
+    if (!parent) return 'This parent issue is no longer available.'
+    if (!title.trim()) return 'Enter a subtask title.'
+    const number = workspace.nextIssue
+    const subtask = {
+      id: `issue-${number}`, number, parentId, title: title.trim(), columnId: parent.columnId,
+      type: 'Task', priority: 'Medium', description: '', assignee: '', label: '', dueDate: '', checklist: [],
+    }
+    return commit({ ...workspace, nextIssue: number + 1, issues: [...issues, subtask] })
+  }
+
   function columnAction(action, id) {
     setMenu(null)
     if (action === 'rename') {
@@ -384,7 +396,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
         </div>}
       </main>
       {dialog?.type === 'createProject' && <CreateProjectDialog onClose={closeDialog} onCreated={onProjectCreated} onAccessChanged={onAccessChanged} />}
-      {activeDialog?.type === 'issue' && <IssueDialog issue={issues.find((issue) => issue.id === activeDialog.id)} projectId={projectId} projectKey={projectKey} columnId={activeDialog.columnId} columns={columns} people={people} userId={user.id} busy={busy} locked={locked} commentRevision={commentRevision} boardRevision={announcedRevision} canComment={role === 'admin' || role === 'member'} onClose={closeDialog} onSave={saveIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
+      {activeDialog?.type === 'issue' && <IssueDialog key={activeDialog.id ?? 'new'} issue={issues.find((issue) => issue.id === activeDialog.id)} issues={issues} projectId={projectId} projectKey={projectKey} columnId={activeDialog.columnId} columns={columns} people={people} userId={user.id} busy={busy} locked={locked} commentRevision={commentRevision} boardRevision={announcedRevision} canComment={role === 'admin' || role === 'member'} onClose={closeDialog} onSave={saveIssue} onCreateSubtask={createSubtask} onOpenRelated={openIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
       {(dialog?.type === 'addColumn' || dialog?.type === 'renameColumn') && <NameDialog title={dialog.id ? 'Rename column' : 'Add column'} label="Column name" value={columns.find((column) => column.id === dialog.id)?.name} busy={busy} locked={locked} onClose={closeDialog} onSave={saveColumn} />}
       {dialog?.type === 'renameProject' && <NameDialog title="Rename project" label="Project name" value={name} busy={busy} locked={locked} onClose={closeDialog} onSave={(value) => saveAndClose({ ...workspace, name: value })} />}
       {dialog?.type === 'background' && <BackgroundDialog projectId={projectId} value={workspace?.background ?? 'auto'} busy={busy} locked={locked} onClose={closeDialog} onSave={(background) => saveAndClose({ ...workspace, background })} />}

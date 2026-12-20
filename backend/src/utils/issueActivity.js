@@ -44,6 +44,7 @@ export async function recordIssueChanges(previous, next, authorName) {
       if (from === to) return [];
       return key === 'description' ? [{ field }] : [{ field, from: value(key, from, previousColumns), to: value(key, to, nextColumns) }];
     });
+    if (old && JSON.stringify(old.checklist ?? []) !== JSON.stringify(issue.checklist ?? [])) changes.push({ field: 'Checklist' });
     return changes.length ? [{ issueId: issue.id, issueNumber: issue.number, authorName, createdAt, changes }] : [];
   });
 }

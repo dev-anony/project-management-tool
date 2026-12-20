@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Check, Plus, SquareCheck, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Check, CornerDownRight, ListChecks, Plus, SquareCheck, Trash2, X } from 'lucide-react'
 import { apiRequest } from '../services/projectApi.js'
 import { issueKey, priorities, types } from '../services/workspaceStore.js'
 import IssueActivity from './IssueActivity.jsx'
@@ -25,13 +25,18 @@ function Modal({ title, kicker, onClose, busy, children }) {
   )
 }
 
-export function IssueDialog({ issue, projectId, projectKey, columnId, columns, people, userId, onClose, onSave, onDelete, busy, locked, commentRevision, boardRevision, canComment }) {
+export function IssueDialog({ issue, issues, projectId, projectKey, columnId, columns, people, userId, onClose, onSave, onCreateSubtask, onOpenRelated, onDelete, busy, locked, commentRevision, boardRevision, canComment }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
+  const [checklist, setChecklist] = useState(issue?.checklist ?? [])
+  const [subtaskTitle, setSubtaskTitle] = useState('')
+  const [subtaskError, setSubtaskError] = useState('')
+  const parent = issues.find((item) => item.id === issue?.parentId)
+  const subtasks = issues.filter((item) => item.parentId === issue?.id && issue?.id)
   if (confirmDelete) return (
     <Modal title={`Delete ${issueKey(issue, projectKey)}?`} onClose={onClose} busy={busy}>
-      <div className="dialog-body"><p className="muted">{issue.title} will be permanently removed from this workspace.</p>{error && <p className="field-error" role="alert">{error}</p>}</div>
-      <footer className="dialog-footer"><button type="button" className="button secondary" disabled={busy} onClick={() => { setError(''); setConfirmDelete(false) }}><ArrowLeft size={16} /> Back</button><button type="button" className="button danger" disabled={locked} onClick={async () => { const problem = await onDelete(issue.id); if (problem) setError(problem) }}>{busy ? 'Deleting...' : 'Delete issue'}</button></footer>
+      <div className="dialog-body"><p className="muted">{subtasks.length ? "Remove this issue's subtasks before deleting it." : `${issue.title} will be permanently removed from this workspace.`}</p>{error && <p className="field-error" role="alert">{error}</p>}</div>
+      <footer className="dialog-footer"><button type="button" className="button secondary" disabled={busy} onClick={() => { setError(''); setConfirmDelete(false) }}><ArrowLeft size={16} /> Back</button><button type="button" className="button danger" disabled={locked || subtasks.length > 0} onClick={async () => { const problem = await onDelete(issue.id); if (problem) setError(problem) }}>{busy ? 'Deleting...' : 'Delete issue'}</button></footer>
     </Modal>
   )
   return (
@@ -42,9 +47,12 @@ export function IssueDialog({ issue, projectId, projectKey, columnId, columns, p
         const fields = Object.fromEntries(new FormData(event.currentTarget))
         const title = fields.title.trim()
         if (!title) { setError('Enter an issue title.'); return }
-        const problem = await onSave({ ...fields, title, label: fields.label.trim() }, issue?.id)
+        const steps = checklist.map((item) => ({ ...item, text: item.text.trim() }))
+        if (steps.some((item) => !item.text)) { setError('Enter text for every checklist item.'); return }
+        const problem = await onSave({ ...fields, title, label: fields.label.trim(), checklist: steps }, issue?.id)
         if (problem) setError(problem)
       }}>
+        {parent && <button type="button" className="issue-parent-link" onClick={() => onOpenRelated(parent.id)}><CornerDownRight size={16} /> Subtask of {issueKey(parent, projectKey)}: {parent.title}</button>}
         <fieldset className="dialog-body form-grid" disabled={locked}>
           <label className="field wide">Title<input name="title" required maxLength={140} defaultValue={issue?.title} autoFocus placeholder="What needs to be done?" /></label>
           <label className="field wide">Description<textarea name="description" rows={3} maxLength={3000} defaultValue={issue?.description} placeholder="Add details" /></label>
@@ -54,6 +62,15 @@ export function IssueDialog({ issue, projectId, projectKey, columnId, columns, p
           <label className="field">Priority<select name="priority" defaultValue={issue?.priority || 'Medium'}>{priorities.map((priority) => <option key={priority}>{priority}</option>)}</select></label>
           <label className="field">Label<input name="label" maxLength={30} defaultValue={issue?.label} placeholder="Add a label" /></label>
           <label className="field">Due date<input name="dueDate" type="date" defaultValue={issue?.dueDate} /></label>
+          <div className="issue-checklist wide">
+            <div className="issue-section-heading"><h3><ListChecks size={17} /> Checklist</h3><span>{checklist.filter((item) => item.done).length}/{checklist.length}</span></div>
+            {checklist.map((item, index) => <div className="checklist-row" key={item.id}>
+              <input type="checkbox" aria-label={`Complete checklist item ${index + 1}`} checked={item.done} onChange={(event) => setChecklist((current) => current.map((step) => step.id === item.id ? { ...step, done: event.target.checked } : step))} />
+              <input type="text" aria-label={`Checklist item ${index + 1}`} value={item.text} required maxLength={140} placeholder="Checklist item" onChange={(event) => setChecklist((current) => current.map((step) => step.id === item.id ? { ...step, text: event.target.value } : step))} />
+              <button type="button" className="icon-button" aria-label={`Remove checklist item ${index + 1}`} title="Remove item" onClick={() => setChecklist((current) => current.filter((step) => step.id !== item.id))}><X size={16} /></button>
+            </div>)}
+            {checklist.length < 50 && <button type="button" className="text-button issue-add-step" onClick={() => setChecklist((current) => [...current, { id: `step-${crypto.randomUUID()}`, text: '', done: false }])}><Plus size={15} /> Add item</button>}
+          </div>
           {error && <p className="field-error wide" role="alert">{error}</p>}
         </fieldset>
         <footer className="dialog-footer">
@@ -62,6 +79,18 @@ export function IssueDialog({ issue, projectId, projectKey, columnId, columns, p
           {(!locked || busy) && <button type="submit" className="button primary" disabled={locked}>{busy ? 'Saving...' : issue ? 'Save changes' : 'Create issue'}</button>}
         </footer>
       </form>
+      {issue && !issue.parentId && <section className="issue-subtasks">
+        <div className="issue-section-heading"><h3><CornerDownRight size={17} /> Subtasks</h3><span>{subtasks.length}</span></div>
+        {subtasks.map((subtask) => <button type="button" className="subtask-link" key={subtask.id} onClick={() => onOpenRelated(subtask.id)}><span>{issueKey(subtask, projectKey)}</span><strong>{subtask.title}</strong><span>{columns.find((column) => column.id === subtask.columnId)?.name}</span></button>)}
+        {!locked && <form className="subtask-create" onSubmit={async (event) => {
+          event.preventDefault()
+          setSubtaskError('')
+          const problem = await onCreateSubtask(issue.id, subtaskTitle)
+          if (problem) setSubtaskError(problem)
+          else setSubtaskTitle('')
+        }}><input value={subtaskTitle} maxLength={140} required placeholder="Subtask title" aria-label="Subtask title" onChange={(event) => setSubtaskTitle(event.target.value)} disabled={busy} /><button type="submit" className="button secondary" disabled={busy || !subtaskTitle.trim()}><Plus size={16} /> Add</button></form>}
+        {subtaskError && <p className="field-error" role="alert">{subtaskError}</p>}
+      </section>}
       {issue && <IssueActivity projectId={projectId} issueId={issue.id} commentRevision={commentRevision} boardRevision={boardRevision} canComment={canComment} people={people} userId={userId} />}
     </Modal>
   )

@@ -14,6 +14,7 @@ import workspaceRouter from '../src/routes/workspaceRouter.js';
 import projectsRouter from '../src/routes/projectsRouter.js';
 import notificationsRouter from '../src/routes/notificationsRouter.js';
 import { browserWrites, makeInvite } from '../src/utils/projectAuth.js';
+import { recordIssueChanges } from '../src/utils/issueActivity.js';
 
 const board = {
   name: 'Test project',
@@ -30,6 +31,19 @@ test('validates board structure and issue references', async () => {
   await assert.rejects(validate({ ...board, columns: [...board.columns, { id: 'dupe', name: 'DONE', tone: 'blue' }] }), { name: 'ValidationError' });
   await assert.rejects(validate({ ...board, issues: [{ ...board.issues[0], columnId: 'missing' }] }), { name: 'ValidationError' });
   await assert.rejects(validate({ ...board, issues: [{ ...board.issues[0], dueDate: '2026-02-30' }] }), { name: 'ValidationError' });
+  const parent = { ...board.issues[0], checklist: [{ id: 'step-1', text: 'Review', done: false }] };
+  const child = { ...board.issues[0], id: 'issue-2', number: 2, parentId: parent.id, title: 'Child issue' };
+  const withSubtask = { ...board, nextIssue: 3, issues: [parent, child] };
+  await validate(withSubtask);
+  await assert.rejects(validate({ ...withSubtask, issues: [parent, { ...child, parentId: 'missing' }] }), { name: 'ValidationError' });
+  await assert.rejects(validate({ ...withSubtask, issues: [child] }), { name: 'ValidationError' });
+  await assert.rejects(validate({ ...withSubtask, issues: [{ ...parent, parentId: child.id }, child] }), { name: 'ValidationError' });
+  await assert.rejects(validate({ ...withSubtask, nextIssue: 4, issues: [parent, child, { ...child, id: 'issue-3', number: 3, parentId: child.id }] }), { name: 'ValidationError' });
+  await assert.rejects(validate({ ...withSubtask, issues: [{ ...parent, checklist: [parent.checklist[0], parent.checklist[0]] }, child] }), { name: 'ValidationError' });
+  await assert.rejects(validate({ ...withSubtask, issues: [{ ...parent, checklist: [{ id: 'step-1', text: '', done: false }] }, child] }), { name: 'ValidationError' });
+  const changed = { ...withSubtask, issues: [{ ...parent, checklist: [{ ...parent.checklist[0], done: true }] }, child] };
+  const activity = await recordIssueChanges(withSubtask, changed, 'Tester');
+  assert.deepEqual(activity.map((entry) => entry.changes.map((change) => change.field)), [['Checklist']]);
 });
 
 const mongoUri = process.env.WORKSPACE_TEST_MONGO_URI;

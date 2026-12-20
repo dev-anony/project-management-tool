@@ -142,6 +142,7 @@
 .issue-open { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; padding: 11px 12px 10px; min-height: 110px; }
 .draggable-issue .issue-open { cursor: grab; }
 .issue-title { font-size: 14px; color: var(--ink); font-weight: 620; line-height: 1.4; padding-right: 18px; max-width: 100%; overflow-wrap: anywhere; }
+.issue-subtask-mark { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; color: var(--muted); font-size: 11px; }
 .issue-label { padding: 1px 6px; margin-top: 5px; background: var(--surface); color: var(--secondary-ink); font-size: 10px; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; }
 .issue-meta { display: flex; justify-content: space-between; align-items: center; align-self: stretch; gap: 5px; padding-top: 6px; margin-top: auto; }
 .issue-identity, .issue-people { display: flex; align-items: center; gap: 6px; }
@@ -244,6 +245,23 @@
 .background-option input:checked + .background-swatch { box-shadow: inset 0 0 0 2px var(--project-stripe); }
 .background-option input:focus-visible + .background-swatch { outline: 2px solid var(--focus); outline-offset: 2px; }
 .delete-issue { margin-right: auto; }
+.issue-parent-link { display: inline-flex; align-items: center; gap: 5px; margin: 12px 18px 0; text-align: left; color: var(--primary); font-size: 12px; overflow-wrap: anywhere; }
+.issue-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+.issue-section-heading h3 { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; }
+.issue-section-heading span { color: var(--muted); font-size: 12px; }
+.issue-checklist { border-top: 1px solid var(--line); padding-top: 13px; }
+.checklist-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) 25px; align-items: center; gap: 8px; margin-top: 7px; }
+.checklist-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary-fill); }
+.checklist-row input[type="text"], .subtask-create input { min-width: 0; width: 100%; min-height: 34px; padding: 7px 8px; border: 1px solid var(--control-line); background: var(--panel); color: var(--ink); font-size: 13px; }
+.checklist-row .icon-button { width: 25px; height: 25px; }
+.issue-add-step { display: inline-flex; align-items: center; gap: 5px; margin-top: 10px; }
+.issue-subtasks { border-top: 1px solid var(--line); padding: 16px 18px; }
+.subtask-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 0; text-align: left; border-bottom: 1px solid var(--line); font-size: 12px; }
+.subtask-link:hover strong { color: var(--primary); }
+.subtask-link span { color: var(--muted); }
+.subtask-link strong { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.subtask-create { display: flex; gap: 8px; margin-top: 11px; }
+.subtask-create .button { flex: none; }
 .danger-text, .field-error { color: var(--danger-ink); }
 .field-error { font-size: 12px; margin-top: 5px; }
 .danger { background: var(--danger-fill); color: var(--on-danger); }

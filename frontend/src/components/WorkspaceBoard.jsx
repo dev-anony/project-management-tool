@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowDown, ArrowUp, Bookmark, Bug, Check, ChevronLeft, ChevronRight, Equal, Ellipsis, GripVertical, Plus, SquareCheck, UserRound } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bookmark, Bug, Check, ChevronLeft, ChevronRight, CornerDownRight, Equal, Ellipsis, GripVertical, Plus, SquareCheck, UserRound } from 'lucide-react'
 import { issueKey } from '../services/workspaceStore.js'
 
 function Avatar({ person }) {
@@ -26,6 +26,7 @@ function IssueCard({ issue, projectKey, person, onOpen, handle }) {
     <article className="issue-card">
       <button type="button" className="issue-open" onClick={() => onOpen(issue.id)} aria-label={`${issueKey(issue, projectKey)}: ${issue.title}`}>
         <span className="issue-title">{issue.title}</span>
+        {issue.parentId && <span className="issue-subtask-mark"><CornerDownRight size={12} /> Subtask</span>}
         {issue.label && <span className="issue-label">{issue.label}</span>}
         <span className="issue-meta">
           <span className="issue-identity"><IssueType type={issue.type} />{issueKey(issue, projectKey)}</span>
@@ -198,7 +199,7 @@ export function IssueList({ issues, columns, projectKey, people, onOpen }) {
           const column = columns.find((item) => item.id === issue.columnId)
           const person = people.find((item) => item.id === issue.assignee)
           return <tr key={issue.id}>
-            <td><button type="button" className="table-issue" onClick={() => onOpen(issue.id)}><IssueType type={issue.type} /><span className="table-key">{issueKey(issue, projectKey)}</span><strong>{issue.title}</strong></button></td>
+            <td><button type="button" className="table-issue" onClick={() => onOpen(issue.id)}><IssueType type={issue.type} /><span className="table-key">{issueKey(issue, projectKey)}</span>{issue.parentId && <CornerDownRight size={14} aria-label="Subtask" />}<strong>{issue.title}</strong></button></td>
             <td><span className="table-status"><span className={`status-dot ${column?.tone}`} />{column?.name}</span></td>
             <td><span className="table-priority"><Priority priority={issue.priority} />{issue.priority}</span></td>
             <td><span className="table-person"><Avatar person={person} />{person?.name || 'Unassigned'}</span></td>

@@ -11,11 +11,19 @@ const columnSchema = new Schema({
   tone: { type: String, required: true, enum: ['neutral', 'blue', 'violet', 'green', 'amber'] },
 }, subdocument);
 
+const checklistItemSchema = new Schema({
+  id: identifier,
+  text: { type: String, required: true, trim: true, maxlength: 140 },
+  done: { type: Boolean, required: true },
+}, subdocument);
+
 const issueSchema = new Schema({
   id: identifier,
   number: positiveInteger,
   columnId: identifier,
   title: { type: String, required: true, trim: true, maxlength: 140 },
+  parentId: { type: String, default: '', match: /^(?:[a-zA-Z0-9-]{1,64})?$/ },
+  checklist: { type: [checklistItemSchema], default: [], castNonArrays: false },
   description: { type: String, default: '', maxlength: 3000 },
   type: { type: String, required: true, enum: ['Story', 'Task', 'Bug'] },
   priority: { type: String, required: true, enum: ['High', 'Medium', 'Low'] },
@@ -28,6 +36,9 @@ const issueSchema = new Schema({
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
   } },
 }, subdocument);
+
+issueSchema.path('checklist').validate((items) => items.length <= 50 && new Set(items.map((item) => item.id)).size === items.length,
+  'An issue can have at most 50 unique checklist items.');
 
 export const projectBackgrounds = ['auto', 'blue', 'mint', 'violet', 'amber', 'rose'];
 
@@ -47,7 +58,9 @@ boardSchema.path('columns').validate((columns) => (
 
 boardSchema.path('issues').validate(function (issues) {
   const columnIds = new Set(this.columns?.filter(Boolean).map((column) => column.id));
+  const byId = new Map(issues.filter(Boolean).map((issue) => [issue.id, issue]));
   return issues.every((issue) => issue && columnIds.has(issue.columnId) && issue.number < this.nextIssue)
+    && issues.every((issue) => !issue.parentId || (byId.has(issue.parentId) && !byId.get(issue.parentId).parentId))
     && new Set(issues.map((issue) => issue.id)).size === issues.length
     && new Set(issues.map((issue) => issue.number)).size === issues.length;
 }, 'Issues must have unique IDs and numbers, and belong to an existing column.');
