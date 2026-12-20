@@ -2,6 +2,7 @@ import express from 'express';
 import Workspace, { primaryProjectId } from '../models/Workspace.js';
 import peopleRouter, { projectPeople } from './projectPeopleRouter.js';
 import issueActivityRouter from './issueActivityRouter.js';
+import issueAttachmentsRouter, { removeIssueAttachments } from './issueAttachmentsRouter.js';
 import { requireSession } from '../utils/projectAuth.js';
 import { publishProjectRevision, streamProject } from '../utils/projectEvents.js';
 import { projectActivityLimit, recordIssueChanges } from '../utils/issueActivity.js';
@@ -41,6 +42,7 @@ router.use(async (req, res, next) => {
   return next();
 });
 router.use('/people', peopleRouter);
+router.use('/issues', issueAttachmentsRouter);
 router.use('/issues', issueActivityRouter);
 router.get('/events', streamProject);
 
@@ -96,6 +98,9 @@ router.put('/', async (req, res) => {
       update, { returnDocument: 'after' }).select('workspace revision archivedAt').lean();
 
     if (saved) {
+      const remainingIds = new Set(next.issues.map((issue) => issue.id));
+      const deletedIds = project.workspace.issues.filter((issue) => !remainingIds.has(issue.id)).map((issue) => issue.id);
+      await removeIssueAttachments(req.projectId, deletedIds).catch(() => console.warn('Could not remove attachments for a deleted issue.'));
       publishProjectRevision(req.projectId, saved.revision);
       return res.json(snapshot(saved));
     }

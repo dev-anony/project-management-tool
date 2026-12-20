@@ -7,6 +7,7 @@ import bcrypt from 'bcryptjs';
 import cookieParser from 'cookie-parser';
 import mongoose from 'mongoose';
 import Workspace from '../src/models/Workspace.js';
+import IssueAttachment from '../src/models/IssueAttachment.js';
 import User from '../src/models/Users.js';
 import Session from '../src/models/Session.js';
 import authRouter from '../src/routes/authRouter.js';
@@ -429,6 +430,13 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal((await post('auth/login', { email: adminEmail, password: 'wrong password' })).status, 401);
   assert.ok(cookieOf(await post('auth/login', { email: adminEmail, password })));
 
+  const personalBeforeArchive = await (await request(personalPath, { cookie: member })).json();
+  const issueNumber = personalBeforeArchive.workspace.nextIssue;
+  const assignedBoard = { ...personalBeforeArchive.workspace, nextIssue: issueNumber + 1,
+    issues: [...personalBeforeArchive.workspace.issues, { ...board.issues[0], id: `issue-${issueNumber}`, number: issueNumber, assignee: memberData.user.id }] };
+  const seeded = await request(personalPath, { method: 'PUT', body: { workspace: assignedBoard, revision: personalBeforeArchive.revision }, cookie: member });
+  assert.equal(seeded.status, 200);
+  const seededRevision = (await seeded.json()).revision;
   const archivePath = `${personalPath}/archive`;
   assert.equal((await request('projects/studio/archive', { method: 'PATCH', body: { archived: true }, cookie: viewer })).status, 403);
   const archived = await request(archivePath, { method: 'PATCH', body: { archived: true }, cookie: member });
@@ -436,7 +444,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.deepEqual(await archived.json(), { archived: true });
   assert.equal((await (await request(personalPath, { cookie: member })).json()).archived, true);
   assert.equal((await (await request('projects', { cookie: member })).json()).projects.find((entry) => entry.id === personalProject.id).archived, true);
-  assert.equal((await request(personalPath, { method: 'PUT', body: { workspace: personalBoard.workspace, revision: 4 }, cookie: member })).status, 423);
+  assert.equal((await request(personalPath, { method: 'PUT', body: { workspace: assignedBoard, revision: seededRevision + 1 }, cookie: member })).status, 423);
   assert.equal((await post(`${personalPath}/people`, { email: viewerEmail, role: 'member' }, member)).status, 423);
   assert.deepEqual(await (await request('projects/mine', { cookie: member })).json(), { items: [] });
   const restored = await request(archivePath, { method: 'PATCH', body: { archived: false }, cookie: member });
@@ -444,5 +452,34 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.deepEqual(await restored.json(), { archived: false });
   assert.equal((await (await request(personalPath, { cookie: member })).json()).archived, false);
   assert.equal((await (await request('projects/mine', { cookie: member })).json()).items.length, 1);
+
+  const filesPath = `${personalPath}/issues/issue-1/attachments`;
+  const bytes = Buffer.from('A private attachment for the project.');
+  const uploadFile = (cookie, name, content = bytes) => fetch(`${url}/${filesPath}?name=${encodeURIComponent(name)}`, {
+    method: 'POST', headers: { 'X-Stride-Request': '1', 'Content-Type': 'application/octet-stream', ...(cookie ? { Cookie: cookie } : {}) }, body: content,
+  });
+  assert.equal((await uploadFile(null, 'plan.txt')).status, 401);
+  assert.equal((await uploadFile(viewer, 'plan.txt')).status, 403);
+  assert.equal((await uploadFile(member, 'bad/name.txt')).status, 400);
+  const uploaded = await uploadFile(member, 'plan.txt');
+  assert.equal(uploaded.status, 201);
+  const { item: file } = await uploaded.json();
+  assert.equal(file.name, 'plan.txt');
+  assert.equal(file.size, bytes.length);
+  assert.equal((await (await request(filesPath, { cookie: member })).json()).items.length, 1);
+  assert.equal((await request(`${filesPath}/${file.id}/file`, { cookie: platformAdmin })).status, 403);
+  assert.equal((await post(`${personalPath}/people`, { email: viewerEmail, role: 'viewer' }, member)).status, 201);
+  const downloaded = await request(`${filesPath}/${file.id}/file`, { cookie: viewer });
+  assert.equal(downloaded.status, 200);
+  assert.match(downloaded.headers.get('content-disposition'), /attachment;/);
+  assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), bytes);
+  assert.equal((await request(`${filesPath}/${file.id}`, { method: 'DELETE', cookie: viewer })).status, 403);
+  assert.equal((await request(`${filesPath}/${file.id}`, { method: 'DELETE', cookie: member })).status, 204);
+  assert.equal((await (await request(filesPath, { cookie: member })).json()).items.length, 0);
+  const secondUpload = await uploadFile(member, 'keep.txt');
+  assert.equal(secondUpload.status, 201);
+  const currentPersonal = await (await request(personalPath, { cookie: member })).json();
+  assert.equal((await request(personalPath, { method: 'PUT', body: { revision: currentPersonal.revision, workspace: { ...currentPersonal.workspace, issues: currentPersonal.workspace.issues.filter((issue) => issue.id !== 'issue-1') } }, cookie: member })).status, 200);
+  assert.equal(await IssueAttachment.countDocuments({ projectId: personalProject.id, issueId: 'issue-1' }), 0);
 
 });

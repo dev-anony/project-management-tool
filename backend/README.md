@@ -22,6 +22,9 @@ Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env
 | `GET /api/projects/:projectId/events` | Project members; server-sent revision updates |
 | `PUT /api/projects/:projectId` | Admin or member; validates the snapshot and expected revision |
 | `GET /api/projects/:projectId/issues/:issueId/activity` | Project members, including viewers; comments and recent ticket changes |
+| `GET` or `POST /api/projects/:projectId/issues/:issueId/attachments` | Project members list files; admins and members upload up to 20 files of 5 MB each |
+| `GET /api/projects/:projectId/issues/:issueId/attachments/:attachmentId/file` | Project members download a private attachment |
+| `DELETE /api/projects/:projectId/issues/:issueId/attachments/:attachmentId` | Project admins and members delete an attachment |
 | `POST /api/projects/:projectId/issues/:issueId/comments` | Project admins and members; add a plain-text comment |
 | `GET` or `POST /api/projects/:projectId/people` | Project admin; list people or add an existing account by email |
 | `PATCH` or `DELETE /api/projects/:projectId/people/:id` | Project admin; change a role or remove access |

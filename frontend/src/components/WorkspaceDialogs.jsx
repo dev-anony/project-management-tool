@@ -3,6 +3,7 @@ import { Archive, ArchiveRestore, ArrowLeft, Check, CornerDownRight, ListChecks,
 import { apiRequest } from '../services/projectApi.js'
 import { issueKey, priorities, types } from '../services/workspaceStore.js'
 import IssueActivity from './IssueActivity.jsx'
+import IssueAttachments from './IssueAttachments.jsx'
 import { backgroundOptions, projectBackground } from '../services/projectBackground.js'
 
 function Modal({ title, kicker, onClose, busy, children }) {
@@ -91,6 +92,7 @@ export function IssueDialog({ issue, issues, projectId, projectKey, columnId, co
         }}><input value={subtaskTitle} maxLength={140} required placeholder="Subtask title" aria-label="Subtask title" onChange={(event) => setSubtaskTitle(event.target.value)} disabled={busy} /><button type="submit" className="button secondary" disabled={busy || !subtaskTitle.trim()}><Plus size={16} /> Add</button></form>}
         {subtaskError && <p className="field-error" role="alert">{subtaskError}</p>}
       </section>}
+      {issue && <IssueAttachments projectId={projectId} issueId={issue.id} canEdit={!locked} commentRevision={commentRevision} />}
       {issue && <IssueActivity projectId={projectId} issueId={issue.id} commentRevision={commentRevision} boardRevision={boardRevision} canComment={canComment} people={people} userId={userId} />}
     </Modal>
   )
