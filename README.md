@@ -92,7 +92,7 @@ Existing accounts and projects are retained. In **People**, project admins add a
 
 Anyone signed in can use **Projects > +** to create a project with a unique issue key. The creator becomes that project's admin, even if they are only a Member or Viewer in another project. Each project has its own board and membership, and users only see projects they belong to.
 
-Previously emailed account setup links no longer work; start a new signup if yours was incomplete. `npm run invite-admin -- you@example.com` from `backend` remains available to bootstrap the original Product Studio project, not to create an ordinary account. Laneform does not expose a password-reset page yet.
+Previously emailed account setup links no longer work; start a new signup if yours was incomplete. `npm run invite-admin -- you@example.com` from `backend` remains available to bootstrap the original Product Studio project, not to create an ordinary account. Firebase-backed accounts can use **Forgot password?** on the sign-in page; Firebase sends the reset email and hosts its reset form. Older password-only accounts need administrator-assisted recovery.
 
 ### Deploy on One HTTPS Origin
 

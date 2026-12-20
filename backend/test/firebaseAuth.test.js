@@ -56,3 +56,12 @@ test('Firebase errors are translated without returning raw provider responses', 
   assert.deepEqual(await firebase.sendVerification('test-id-token'), { outcome: 'limited' });
   await assert.rejects(firebase.authenticate(email, password), /^Error: Firebase Authentication request failed\.$/);
 });
+
+test('requests a Firebase password reset without returning account details', async () => {
+  const firebase = configureFirebaseAuth(workspaceUrl, { FIREBASE_API_KEY: 'test-key' }, async (url, options) => {
+    assert.equal(url.pathname, '/v1/accounts:sendOobCode');
+    assert.deepEqual(JSON.parse(options.body), { requestType: 'PASSWORD_RESET', email });
+    return Response.json({ email });
+  });
+  assert.deepEqual(await firebase.sendPasswordReset(email), { email });
+});

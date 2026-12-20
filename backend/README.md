@@ -9,6 +9,7 @@ Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env
 | `POST /api/auth/login`, `POST /api/auth/logout` | Starts or ends a cookie session |
 | `GET /api/auth/me` | Session user and accessible projects |
 | `POST /api/auth/signup` | Register with Firebase and request email verification |
+| `POST /api/auth/password-reset` | Request a Firebase password reset email without revealing account existence |
 | `POST /api/auth/resend-verification` | Resend verification after checking the Firebase account password |
 | `POST /api/auth/accept-invite` | Redeem a legacy or CLI-generated project setup link |
 | `GET /api/projects` | List projects the signed-in user belongs to |

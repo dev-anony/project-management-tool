@@ -50,5 +50,8 @@ export function configureFirebaseAuth(workspaceUrl, env = process.env, fetcher =
     async sendVerification(idToken) {
       return request('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken, continueUrl: workspaceUrl });
     },
+    async sendPasswordReset(email) {
+      return request('sendOobCode', { requestType: 'PASSWORD_RESET', email });
+    },
   };
 }

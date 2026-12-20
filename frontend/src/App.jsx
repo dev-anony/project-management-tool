@@ -20,7 +20,7 @@ function AccessPanel({ title, children }) {
   </section></main>
 }
 
-function AccountForm({ mode, token, onSuccess, onSwitch }) {
+function AccountForm({ mode, token, onSuccess, onSwitch, onReset }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [requested, setRequested] = useState(false)
@@ -28,14 +28,15 @@ function AccountForm({ mode, token, onSuccess, onSwitch }) {
   const [notice, setNotice] = useState('')
   const signingIn = mode === 'login'
   const requesting = mode === 'signup'
+  const resetting = mode === 'reset'
   const completing = Boolean(token)
   if (requested) return <AccessPanel title="Check your email">
-    <p role="status" className="muted">If the address is available, you’ll receive a verification link. Open it, then sign in with the password you chose. Already have an account? Sign in as usual.</p>
+    <p role="status" className="muted">{resetting ? 'If a Firebase account exists for this address, a password reset link is on its way. Follow the email, then sign in here.' : 'If the address is available, you’ll receive a verification link. Open it, then sign in with the password you chose. Already have an account? Sign in as usual.'}</p>
     <button type="button" className="button primary" onClick={onSwitch}>Back to sign in</button>
     <button type="button" className="text-button" onClick={() => setRequested(false)}>Use a different email</button>
   </AccessPanel>
 
-  return <AccessPanel title={signingIn ? 'Sign in to Laneform' : completing ? 'Set up your account' : 'Create a Laneform account'}>
+  return <AccessPanel title={signingIn ? 'Sign in to Laneform' : resetting ? 'Reset your password' : completing ? 'Set up your account' : 'Create a Laneform account'}>
     <form className="access-form" onSubmit={async (event) => {
       event.preventDefault()
       const fields = Object.fromEntries(new FormData(event.currentTarget))
@@ -44,9 +45,9 @@ function AccountForm({ mode, token, onSuccess, onSwitch }) {
       setError('')
       setNotice('')
       try {
-        await apiRequest(`auth/${resend ? 'resend-verification' : mode}`, { method: 'POST', body: completing ? { ...fields, token } : fields })
+        await apiRequest(`auth/${resend ? 'resend-verification' : resetting ? 'password-reset' : mode}`, { method: 'POST', body: completing ? { ...fields, token } : fields })
         if (resend) setNotice('Verification email sent. Check your inbox and spam folder, then sign in here.')
-        else if (requesting) setRequested(true)
+        else if (requesting || resetting) setRequested(true)
         else onSuccess()
       } catch (problem) {
         if (signingIn && !resend) setCanResend(problem.code === 'EMAIL_NOT_VERIFIED')
@@ -54,14 +55,15 @@ function AccountForm({ mode, token, onSuccess, onSwitch }) {
       }
       finally { setBusy(false) }
     }}>
-      {!signingIn && <label className="field">Full name<input name="name" autoComplete="name" maxLength={80} required autoFocus disabled={busy} /></label>}
-      {!completing && <label className="field">Email address<input name="email" type="email" autoComplete="username" maxLength={254} required autoFocus={signingIn} disabled={busy} /></label>}
-      <label className="field">Password<input name="password" type="password" autoComplete={signingIn ? 'current-password' : 'new-password'} aria-describedby={signingIn ? undefined : 'password-requirement'} minLength={signingIn ? undefined : 12} maxLength={72} required disabled={busy} /></label>
-      {!signingIn && <p className="muted" id="password-requirement">Use at least 12 characters.</p>}
+      {!signingIn && !resetting && <label className="field">Full name<input name="name" autoComplete="name" maxLength={80} required autoFocus disabled={busy} /></label>}
+      {!completing && <label className="field">Email address<input name="email" type="email" autoComplete="username" maxLength={254} required autoFocus={signingIn || resetting} disabled={busy} /></label>}
+      {!resetting && <label className="field">Password<input name="password" type="password" autoComplete={signingIn ? 'current-password' : 'new-password'} aria-describedby={signingIn ? undefined : 'password-requirement'} minLength={signingIn ? undefined : 12} maxLength={72} required disabled={busy} /></label>}
+      {!signingIn && !resetting && <p className="muted" id="password-requirement">Use at least 12 characters.</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
       {notice && <p className="muted" role="status">{notice}</p>}
-      <button className="button primary" type="submit" disabled={busy}>{busy ? 'Please wait...' : signingIn ? 'Sign in' : 'Create account'} <ArrowRight size={16} /></button>
+      <button className="button primary" type="submit" disabled={busy}>{busy ? 'Please wait...' : signingIn ? 'Sign in' : resetting ? 'Send reset link' : 'Create account'} <ArrowRight size={16} /></button>
       {canResend && <button type="submit" className="text-button" value="resend-verification" disabled={busy}>Resend verification email</button>}
+      {signingIn && <button type="button" className="text-button" disabled={busy} onClick={onReset}>Forgot password?</button>}
       <button type="button" className="text-button" disabled={busy} onClick={onSwitch}>{signingIn ? 'Create an account' : 'Back to sign in'}</button>
     </form>
   </AccessPanel>
@@ -133,7 +135,7 @@ function App() {
   </AccessPanel>
   if (session === undefined) return <AccessPanel title="Connecting to Laneform"><p className="muted" role="status">Checking your session...</p></AccessPanel>
   if (!session && error) return <AccessPanel title="Unable to connect"><p role="alert" className="field-error">{error}</p><button className="button secondary" onClick={refreshSession}>Try again</button></AccessPanel>
-  if (!session) return <AccountForm key={accountMode} mode={accountMode} onSuccess={refreshSession} onSwitch={() => setAccountMode((current) => current === 'login' ? 'signup' : 'login')} />
+  if (!session) return <AccountForm key={accountMode} mode={accountMode} onSuccess={refreshSession} onReset={() => setAccountMode('reset')} onSwitch={() => setAccountMode((current) => current === 'login' ? 'signup' : 'login')} />
   const project = session.projects.find((entry) => entry.id === activeProjectId) ?? session.projects[0]
   return <Workspace key={`${session.user.id}:${project?.id ?? ''}`} user={presentPerson(session.user)} project={project} projects={session.projects} initialIssueId={incomingIssue?.projectId === project?.id ? incomingIssue?.issueId : undefined} onInitialIssueHandled={clearIncomingIssue} onProjectSelect={selectProject} onProjectCreated={projectCreated} onProjectChanged={projectChanged} onAccessChanged={refreshSession} onSignOut={signOut} signingOut={signingOut} sessionError={error} />
 }

@@ -118,6 +118,20 @@ router.post('/resend-verification', signupThrottle, async (req, res) => {
   return sendVerification(firebase, identity.idToken, res);
 });
 
+router.post('/password-reset', signupThrottle, async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  if (!validEmail(email)) return res.status(400).json({ message: 'Enter a valid email address.' });
+  const firebase = req.app.locals.firebaseAuth;
+  if (!firebase) return res.status(503).json({ message: 'Password reset is temporarily unavailable.' });
+  try {
+    const result = await firebase.sendPasswordReset(email);
+    if (result.outcome === 'limited') return limited(res);
+    return res.status(202).json({ accepted: true });
+  } catch {
+    return res.status(503).json({ message: 'Could not send a reset email. Try again later.' });
+  }
+});
+
 router.post('/logout', async (req, res) => {
   await endSession(req, res);
   res.status(204).end();
