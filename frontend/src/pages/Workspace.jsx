@@ -312,6 +312,13 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
     commit({ ...workspace, issues: moveIssue(issues, id, columnId, beforeId) }, { optimistic: true })
   }
 
+  function bulkUpdateIssues(ids, field, value) {
+    if (!['columnId', 'priority', 'assignee'].includes(field)) return 'Choose a field to change.'
+    const selected = new Set(ids)
+    if (!selected.size) return 'Select at least one issue.'
+    return commit({ ...workspace, issues: issues.map((issue) => selected.has(issue.id) ? { ...issue, [field]: value } : issue) }, { optimistic: true })
+  }
+
   function reorderColumn(id, targetId) {
     const from = columns.findIndex((column) => column.id === id)
     const to = columns.findIndex((column) => column.id === targetId)
@@ -436,7 +443,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
             </div>
           </div>}
           {connection.message && <div className="storage-warning" role="status">{connection.message} {['offline', 'conflict'].includes(connection.state) && <button type="button" className="text-button" onClick={refresh}>Reload server board</button>}</div>}
-          {workspace && (view === 'Board' ? <WorkspaceBoard columns={columns} issues={boardIssues} allIssues={issues} projectKey={projectKey} people={people} canManage={canManage} locked={locked} onOpen={openIssue} onCreate={role === 'viewer' ? undefined : createIssue} onMove={moveBoardIssue} onReorderColumn={reorderColumn} onDragChange={trackDrag} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Backlog' ? <ProjectBacklog issues={visibleIssues} sprints={sprints} columns={columns} projectKey={projectKey} canManage={canManage} locked={locked} onOpen={openIssue} onAssign={assignSprint} onCreateSprint={createSprint} onChangeSprint={changeSprintState} /> : view === 'Insights' ? <WorkspaceInsights columns={columns} issues={visibleIssues} people={people} projectKey={projectKey} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} projectKey={projectKey} people={people} onOpen={openIssue} />)}
+          {workspace && (view === 'Board' ? <WorkspaceBoard columns={columns} issues={boardIssues} allIssues={issues} projectKey={projectKey} people={people} canManage={canManage} locked={locked} onOpen={openIssue} onCreate={role === 'viewer' ? undefined : createIssue} onMove={moveBoardIssue} onReorderColumn={reorderColumn} onDragChange={trackDrag} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Backlog' ? <ProjectBacklog issues={visibleIssues} sprints={sprints} columns={columns} projectKey={projectKey} canManage={canManage} locked={locked} onOpen={openIssue} onAssign={assignSprint} onCreateSprint={createSprint} onChangeSprint={changeSprintState} /> : view === 'Insights' ? <WorkspaceInsights columns={columns} issues={visibleIssues} people={people} projectKey={projectKey} onOpen={openIssue} /> : <IssueList key={`${query}:${filters.type}:${filters.priority}:${filters.assignee}`} columns={columns} issues={visibleIssues} projectKey={projectKey} people={people} locked={locked} onBulkUpdate={role !== 'viewer' && !archived ? bulkUpdateIssues : undefined} onOpen={openIssue} />)}
         </div>}
       </main>
       {dialog?.type === 'createProject' && <CreateProjectDialog onClose={closeDialog} onCreated={onProjectCreated} onAccessChanged={onAccessChanged} />}

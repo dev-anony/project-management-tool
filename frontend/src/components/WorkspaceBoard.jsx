@@ -191,16 +191,47 @@ export default function WorkspaceBoard({ columns, issues, allIssues, projectKey,
   )
 }
 
-export function IssueList({ issues, columns, projectKey, people, onOpen }) {
+export function IssueList({ issues, columns, projectKey, people, onOpen, onBulkUpdate, locked }) {
+  const [selected, setSelected] = useState(() => new Set())
+  const [field, setField] = useState('columnId')
+  const [error, setError] = useState('')
+  const selectedCount = issues.filter((issue) => selected.has(issue.id)).length
+  const allSelected = issues.length > 0 && selectedCount === issues.length
+  const options = field === 'columnId' ? columns.map(({ id, name }) => ({ value: id, label: name }))
+    : field === 'priority' ? ['High', 'Medium', 'Low'].map((value) => ({ value, label: value }))
+      : [{ value: '', label: 'Unassigned' }, ...people.map(({ id, name }) => ({ value: id, label: name }))]
+  function toggle(id) {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
   return issues.length ? (
     <div className="list-scroll">
-      <table className="issue-table">
-        <thead><tr><th scope="col">Issue</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Assignee</th></tr></thead>
+      {onBulkUpdate && selectedCount > 0 && <form className="bulk-toolbar" onSubmit={async (event) => {
+        event.preventDefault()
+        const values = new FormData(event.currentTarget)
+        const problem = await onBulkUpdate(issues.filter((issue) => selected.has(issue.id)).map((issue) => issue.id), field, values.get('value'))
+        if (problem) setError(problem)
+        else { setSelected(new Set()); setError('') }
+      }}>
+        <strong>{selectedCount} selected</strong>
+        <label>Change <select aria-label="Field to change" value={field} onChange={(event) => { setField(event.target.value); setError('') }} disabled={locked}><option value="columnId">Status</option><option value="priority">Priority</option><option value="assignee">Assignee</option></select></label>
+        <select key={field} name="value" aria-label="New value" disabled={locked}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+        <button type="submit" className="button primary" disabled={locked}>Apply</button>
+        <button type="button" className="text-button" onClick={() => { setSelected(new Set()); setError('') }}>Clear</button>
+        {error && <span className="field-error" role="alert">{error}</span>}
+      </form>}
+      <table className={`issue-table${onBulkUpdate ? ' issue-table-editable' : ''}`}>
+        <thead><tr>{onBulkUpdate && <th className="bulk-select-cell" scope="col"><input type="checkbox" aria-label="Select all visible issues" checked={allSelected} disabled={locked} onChange={() => setSelected(allSelected ? new Set() : new Set(issues.map((issue) => issue.id)))} /></th>}<th scope="col">Issue</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Assignee</th></tr></thead>
         <tbody>{issues.map((issue) => {
           const column = columns.find((item) => item.id === issue.columnId)
           const person = people.find((item) => item.id === issue.assignee)
-          return <tr key={issue.id}>
-            <td><button type="button" className="table-issue" onClick={() => onOpen(issue.id)}><IssueType type={issue.type} /><span className="table-key">{issueKey(issue, projectKey)}</span>{issue.parentId && <CornerDownRight size={14} aria-label="Subtask" />}<strong>{issue.title}</strong></button></td>
+          return <tr key={issue.id} className={selected.has(issue.id) ? 'selected-issue-row' : undefined}>
+            {onBulkUpdate && <td className="bulk-select-cell"><input type="checkbox" aria-label={`Select ${issueKey(issue, projectKey)}`} checked={selected.has(issue.id)} disabled={locked} onChange={() => toggle(issue.id)} /></td>}
+            <td className="issue-primary-cell"><button type="button" className="table-issue" onClick={() => onOpen(issue.id)}><IssueType type={issue.type} /><span className="table-key">{issueKey(issue, projectKey)}</span>{issue.parentId && <CornerDownRight size={14} aria-label="Subtask" />}<strong>{issue.title}</strong></button></td>
             <td><span className="table-status"><span className={`status-dot ${column?.tone}`} />{column?.name}</span></td>
             <td><span className="table-priority"><Priority priority={issue.priority} />{issue.priority}</span></td>
             <td><span className="table-person"><Avatar person={person} />{person?.name || 'Unassigned'}</span></td>
