@@ -150,14 +150,16 @@
 .column-issues { display: flex; flex-direction: column; gap: 8px; }
 .issue-card { position: relative; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 1px 2px var(--shadow-soft); }
 .issue-card:hover { border-color: var(--accent-line); box-shadow: 0 2px 5px var(--shadow-soft); }
-.issue-open { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; padding: 11px 12px 10px; min-height: 110px; }
+.issue-open { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; padding: 9px 11px 8px; min-height: 94px; }
 .draggable-issue .issue-open { cursor: grab; }
-.issue-title { font-size: 14px; color: var(--ink); font-weight: 620; line-height: 1.4; padding-right: 18px; max-width: 100%; overflow-wrap: anywhere; }
+.issue-title { font-size: 14px; color: var(--ink); font-weight: 620; line-height: 1.35; padding-right: 18px; max-width: 100%; overflow-wrap: anywhere; }
 .issue-subtask-mark { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; color: var(--muted); font-size: 11px; }
 .issue-label { padding: 1px 6px; margin-top: 5px; background: var(--surface); color: var(--secondary-ink); font-size: 10px; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; }
-.issue-meta { display: flex; justify-content: space-between; align-items: center; align-self: stretch; gap: 5px; padding-top: 6px; margin-top: auto; }
+.issue-meta { display: flex; justify-content: space-between; align-items: center; align-self: stretch; gap: 5px; padding-top: 8px; margin-top: auto; }
 .issue-identity, .issue-people { display: flex; align-items: center; gap: 6px; }
 .issue-identity { font-size: 11px; color: var(--muted); font-weight: 650; }
+.issue-due { display: inline-flex; align-items: center; gap: 3px; min-width: 0; white-space: nowrap; color: var(--muted); font-size: 10px; font-weight: 650; }
+.issue-due.overdue { color: var(--danger-ink); }
 .issue-type { display: inline-grid; place-items: center; flex: none; width: 19px; height: 19px; }
 .issue-type.story { color: var(--success); background: var(--success-surface); }
 .issue-type.task { color: var(--info); background: var(--info-surface); }

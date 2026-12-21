@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowDown, ArrowUp, Bookmark, Bug, ChevronLeft, ChevronRight, CornerDownRight, Equal, Ellipsis, GripVertical, Plus, SquareCheck, UserRound } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bookmark, Bug, CalendarDays, ChevronLeft, ChevronRight, CornerDownRight, Equal, Ellipsis, GripVertical, Plus, SquareCheck, UserRound } from 'lucide-react'
 import { issueKey } from '../services/workspaceStore.js'
 import { localDateKey, summarizeBoard } from '../services/boardInsights.js'
 
@@ -22,7 +22,11 @@ function Priority({ priority }) {
   return <span className={`priority ${priority.toLowerCase()}`} title={`${priority} priority`} aria-label={`${priority} priority`}><Glyph size={16} strokeWidth={2.1} /></span>
 }
 
-function IssueCard({ issue, projectKey, person, onOpen, handle }) {
+const dueFormatter = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' })
+
+function IssueCard({ issue, projectKey, person, completed, onOpen, handle }) {
+  const dueLabel = issue.dueDate ? dueFormatter.format(new Date(`${issue.dueDate}T00:00:00`)) : ''
+  const overdue = issue.dueDate && !completed && issue.dueDate < localDateKey(new Date())
   return (
     <article className="issue-card">
       <button type="button" className="issue-open" onClick={() => onOpen(issue.id)} aria-label={`${issueKey(issue, projectKey)}: ${issue.title}`}>
@@ -31,6 +35,7 @@ function IssueCard({ issue, projectKey, person, onOpen, handle }) {
         {issue.label && <span className="issue-label">{issue.label}</span>}
         <span className="issue-meta">
           <span className="issue-identity"><IssueType type={issue.type} />{issueKey(issue, projectKey)}</span>
+          {dueLabel && <span className={`issue-due${overdue ? ' overdue' : ''}`} aria-label={`${overdue ? 'Overdue' : 'Due'} ${issue.dueDate}`} title={`${overdue ? 'Overdue' : 'Due'} ${issue.dueDate}`}><CalendarDays size={12} />{dueLabel}</span>}
           <span className="issue-people"><Priority priority={issue.priority} /><Avatar person={person} /></span>
         </span>
       </button>
@@ -39,7 +44,7 @@ function IssueCard({ issue, projectKey, person, onOpen, handle }) {
   )
 }
 
-function SortableIssue({ issue, projectKey, person, onOpen, locked }) {
+function SortableIssue({ issue, projectKey, person, completed, onOpen, locked }) {
   const { setNodeRef, setActivatorNodeRef, transform, transition, isDragging, attributes, listeners } = useSortable({
     id: issue.id,
     data: { kind: 'issue', columnId: issue.columnId },
@@ -47,7 +52,7 @@ function SortableIssue({ issue, projectKey, person, onOpen, locked }) {
   })
   return (
     <div ref={setNodeRef} className={`draggable-issue${isDragging ? ' sorting-issue' : ''}`} style={{ transform: CSS.Transform.toString(transform), transition }} onMouseDown={listeners?.onMouseDown} onTouchStart={listeners?.onTouchStart}>
-      <IssueCard issue={issue} projectKey={projectKey} person={person} onOpen={onOpen} handle={!locked && (
+      <IssueCard issue={issue} projectKey={projectKey} person={person} completed={completed} onOpen={onOpen} handle={!locked && (
         <button ref={setActivatorNodeRef} type="button" className="issue-grip" title="Drag to move issue" {...attributes} {...listeners} aria-label={`Move ${issueKey(issue, projectKey)}`}>
           <GripVertical size={15} />
         </button>
@@ -81,7 +86,7 @@ function BoardColumn({ column, issues, allIssues, projectKey, people, menu, setM
       </header>
       <div className="column-issues">
         <SortableContext items={issues.map((issue) => issue.id)} strategy={verticalListSortingStrategy}>
-          {issues.map((issue) => <SortableIssue key={issue.id} issue={issue} projectKey={projectKey} person={people.find((person) => person.id === issue.assignee)} onOpen={onOpen} locked={locked} />)}
+          {issues.map((issue) => <SortableIssue key={issue.id} issue={issue} projectKey={projectKey} person={people.find((person) => person.id === issue.assignee)} completed={column.tone === 'green'} onOpen={onOpen} locked={locked} />)}
         </SortableContext>
         {!issues.length && <div className="empty-column">{allIssues.length ? 'No matching issues' : 'No issues yet'}</div>}
       </div>
@@ -186,7 +191,7 @@ export default function WorkspaceBoard({ columns, issues, allIssues, projectKey,
           {canManage && <button type="button" className="add-column" disabled={locked} onClick={onAdd} aria-label="Add column" title="Add column"><Plus size={19} /></button>}
         </div>
       </div>
-      <DragOverlay dropAnimation={null}>{activeIssue && <div className="card-preview"><IssueCard issue={activeIssue} projectKey={projectKey} person={people.find((person) => person.id === activeIssue.assignee)} onOpen={() => {}} /></div>}</DragOverlay>
+      <DragOverlay dropAnimation={null}>{activeIssue && <div className="card-preview"><IssueCard issue={activeIssue} projectKey={projectKey} person={people.find((person) => person.id === activeIssue.assignee)} completed={columns.find((column) => column.id === activeIssue.columnId)?.tone === 'green'} onOpen={() => {}} /></div>}</DragOverlay>
     </DndContext>
   )
 }
