@@ -2,8 +2,8 @@ import { useRef, useState } from 'react'
 import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowDown, ArrowUp, Bookmark, Bug, CalendarDays, ChevronLeft, ChevronRight, CornerDownRight, Equal, Ellipsis, GripVertical, Plus, SquareCheck, UserRound } from 'lucide-react'
-import { issueKey } from '../services/workspaceStore.js'
+import { ArrowDown, ArrowDownUp, ArrowUp, Bookmark, Bug, CalendarDays, ChevronLeft, ChevronRight, CornerDownRight, Equal, Ellipsis, GripVertical, Plus, SquareCheck, UserRound } from 'lucide-react'
+import { issueKey, sortIssues } from '../services/workspaceStore.js'
 import { localDateKey, summarizeBoard } from '../services/boardInsights.js'
 
 function Avatar({ person }) {
@@ -199,7 +199,9 @@ export default function WorkspaceBoard({ columns, issues, allIssues, projectKey,
 export function IssueList({ issues, columns, projectKey, people, onOpen, onBulkUpdate, locked }) {
   const [selected, setSelected] = useState(() => new Set())
   const [field, setField] = useState('columnId')
+  const [sort, setSort] = useState({ field: '', direction: 'asc' })
   const [error, setError] = useState('')
+  const orderedIssues = sortIssues(issues, sort, columns, people)
   const selectedCount = issues.filter((issue) => selected.has(issue.id)).length
   const allSelected = issues.length > 0 && selectedCount === issues.length
   const options = field === 'columnId' ? columns.map(({ id, name }) => ({ value: id, label: name }))
@@ -213,8 +215,16 @@ export function IssueList({ issues, columns, projectKey, people, onOpen, onBulkU
       return next
     })
   }
+  function changeSort(nextField) {
+    setSort((current) => ({ field: nextField, direction: current.field === nextField && current.direction === 'asc' ? 'desc' : 'asc' }))
+  }
+  function sortHeader(label, sortField) {
+    const active = sort.field === sortField
+    return <th scope="col" aria-sort={active ? sort.direction === 'asc' ? 'ascending' : 'descending' : 'none'}><button type="button" className="table-sort" onClick={() => changeSort(sortField)}>{label}{active ? sort.direction === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} /> : <ArrowDownUp size={13} />}</button></th>
+  }
   return issues.length ? (
     <div className="list-scroll">
+      <div className="list-sort-mobile"><select aria-label="Sort issues" value={sort.field} onChange={(event) => setSort({ field: event.target.value, direction: 'asc' })}><option value="">Board order</option><option value="title">Issue title</option><option value="columnId">Status</option><option value="priority">Priority</option><option value="assignee">Assignee</option></select><button type="button" className="icon-button outlined" aria-label={sort.direction === 'asc' ? 'Sort descending' : 'Sort ascending'} title={sort.direction === 'asc' ? 'Sort descending' : 'Sort ascending'} disabled={!sort.field} onClick={() => setSort((current) => ({ ...current, direction: current.direction === 'asc' ? 'desc' : 'asc' }))}>{sort.direction === 'asc' ? <ArrowDown size={16} /> : <ArrowUp size={16} />}</button></div>
       {onBulkUpdate && selectedCount > 0 && <form className="bulk-toolbar" onSubmit={async (event) => {
         event.preventDefault()
         const values = new FormData(event.currentTarget)
@@ -230,8 +240,8 @@ export function IssueList({ issues, columns, projectKey, people, onOpen, onBulkU
         {error && <span className="field-error" role="alert">{error}</span>}
       </form>}
       <table className={`issue-table${onBulkUpdate ? ' issue-table-editable' : ''}`}>
-        <thead><tr>{onBulkUpdate && <th className="bulk-select-cell" scope="col"><input type="checkbox" aria-label="Select all visible issues" checked={allSelected} disabled={locked} onChange={() => setSelected(allSelected ? new Set() : new Set(issues.map((issue) => issue.id)))} /></th>}<th scope="col">Issue</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Assignee</th></tr></thead>
-        <tbody>{issues.map((issue) => {
+        <thead><tr>{onBulkUpdate && <th className="bulk-select-cell" scope="col"><input type="checkbox" aria-label="Select all visible issues" checked={allSelected} disabled={locked} onChange={() => setSelected(allSelected ? new Set() : new Set(issues.map((issue) => issue.id)))} /></th>}{sortHeader('Issue', 'title')}{sortHeader('Status', 'columnId')}{sortHeader('Priority', 'priority')}{sortHeader('Assignee', 'assignee')}</tr></thead>
+        <tbody>{orderedIssues.map((issue) => {
           const column = columns.find((item) => item.id === issue.columnId)
           const person = people.find((item) => item.id === issue.assignee)
           return <tr key={issue.id} className={selected.has(issue.id) ? 'selected-issue-row' : undefined}>

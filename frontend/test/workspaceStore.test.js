@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { rebaseIssueMove } from '../src/services/workspaceStore.js'
+import { rebaseIssueMove, sortIssues } from '../src/services/workspaceStore.js'
 
 const columns = [{ id: 'todo' }, { id: 'done' }]
 const previous = { columns, issues: [
@@ -24,4 +24,20 @@ test('does not overwrite a concurrent edit to the moved issue', () => {
 test('refuses a move when its destination or insertion point disappeared', () => {
   assert.equal(rebaseIssueMove(previous, { ...previous, columns: [columns[0]] }, 'a', 'done'), null)
   assert.equal(rebaseIssueMove(previous, { ...previous, issues: [previous.issues[0]] }, 'a', 'todo', 'b'), null)
+})
+
+test('sorts issues by project status, priority, assignee, and title without mutating the board', () => {
+  const work = [
+    { id: 'a', number: 1, title: 'Zebra', columnId: 'done', priority: 'Low', assignee: '' },
+    { id: 'b', number: 2, title: 'Alpha', columnId: 'todo', priority: 'High', assignee: 'member' },
+    { id: 'c', number: 3, title: 'Beta', columnId: 'todo', priority: 'Medium', assignee: '' },
+  ]
+  const team = [{ id: 'member', name: 'Ava' }]
+  const ids = (field, direction = 'asc') => sortIssues(work, { field, direction }, columns, team).map((issue) => issue.id)
+  assert.deepEqual(ids('columnId'), ['b', 'c', 'a'])
+  assert.deepEqual(ids('priority'), ['b', 'c', 'a'])
+  assert.deepEqual(ids('priority', 'desc'), ['a', 'c', 'b'])
+  assert.deepEqual(ids('assignee'), ['b', 'a', 'c'])
+  assert.deepEqual(ids('title'), ['b', 'c', 'a'])
+  assert.deepEqual(work.map((issue) => issue.id), ['a', 'b', 'c'])
 })

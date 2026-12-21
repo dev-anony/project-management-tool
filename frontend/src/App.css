@@ -222,6 +222,7 @@
 .archive-banner { display: flex; align-items: center; gap: 8px; padding: 10px var(--gutter); border-block: 1px solid var(--line); background: var(--warning-surface); color: var(--secondary-ink); font-size: 12px; font-weight: 650; }
 
 .list-scroll { overflow-x: auto; margin: 0 var(--gutter); }
+.list-sort-mobile { display: none; }
 .bulk-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-height: 54px; padding: 8px 10px; border-block: 1px solid var(--accent-line); background: var(--accent-surface); color: var(--secondary-ink); font-size: 12px; }
 .bulk-toolbar strong { min-width: 70px; color: var(--ink); }
 .bulk-toolbar label { display: inline-flex; align-items: center; gap: 6px; }
@@ -230,6 +231,10 @@
 .bulk-toolbar .field-error { flex-basis: 100%; margin-top: 0; }
 .issue-table { width: 100%; min-width: 650px; text-align: left; border-collapse: collapse; }
 .issue-table th { color: var(--muted); font-size: 12px; background: var(--surface); white-space: nowrap; }
+.table-sort { display: inline-flex; align-items: center; gap: 6px; color: inherit; font-weight: 650; }
+.table-sort:hover, .table-sort:focus-visible { color: var(--primary); }
+.table-sort svg { color: var(--muted); }
+.issue-table th[aria-sort="ascending"] .table-sort, .issue-table th[aria-sort="descending"] .table-sort { color: var(--primary); }
 .issue-table th, .issue-table td { padding: 11px 12px; border-bottom: 1px solid var(--line); }
 .issue-table .bulk-select-cell { width: 38px; padding-inline: 11px 3px; }
 .bulk-select-cell input { width: 15px; height: 15px; accent-color: var(--primary-fill); cursor: pointer; }
@@ -419,6 +424,8 @@
   .insight-metric:nth-child(even) { border-right: 0; }
   .insight-metric:nth-last-child(-n+1) { border-bottom: 0; }
   .list-scroll { overflow: visible; }
+  .list-sort-mobile { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
+  .list-sort-mobile select { min-width: 130px; height: 34px; padding: 0 8px; border: 1px solid var(--control-line); background: var(--panel); color: var(--secondary-ink); font-size: 12px; }
   .issue-table { display: block; min-width: 0; border-top: 1px solid var(--line); }
   .issue-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
   .issue-table tbody { display: block; }

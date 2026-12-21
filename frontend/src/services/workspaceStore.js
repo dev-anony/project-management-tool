@@ -28,3 +28,23 @@ export function rebaseIssueMove(previous, latest, id, columnId, beforeId) {
   if (beforeId && !latest.issues.some((issue) => issue.id === beforeId && issue.columnId === columnId)) return null
   return { ...latest, issues: moveIssue(latest.issues, id, columnId, beforeId) }
 }
+
+export function sortIssues(issues, sort, columns, people) {
+  if (!sort.field) return issues
+  const columnOrder = new Map(columns.map((column, index) => [column.id, index]))
+  const personNames = new Map(people.map((person) => [person.id, person.name]))
+  const priorities = new Map([['High', 0], ['Medium', 1], ['Low', 2]])
+  const value = (issue) => {
+    if (sort.field === 'columnId') return columnOrder.get(issue.columnId) ?? columns.length
+    if (sort.field === 'priority') return priorities.get(issue.priority) ?? 3
+    if (sort.field === 'assignee') return personNames.get(issue.assignee) ?? 'zzzz'
+    return issue.title
+  }
+  const direction = sort.direction === 'desc' ? -1 : 1
+  return issues.toSorted((a, b) => {
+    const left = value(a)
+    const right = value(b)
+    const comparison = typeof left === 'number' ? left - right : left.localeCompare(right)
+    return comparison * direction || a.number - b.number
+  })
+}
