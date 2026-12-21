@@ -44,7 +44,7 @@ export function IssueDialog({ issue, issues, projectId, projectKey, columnId, sp
     <Modal title={!issue ? 'Create issue' : locked && !busy ? 'Issue details' : 'Edit issue'} kicker={issue && issueKey(issue, projectKey)} onClose={onClose} busy={busy} wide={Boolean(issue)}>
       <div className={issue ? 'issue-dialog-layout' : undefined}>
       <div className="issue-dialog-main">
-      <form onSubmit={async (event) => {
+      <form id="issue-edit-form" onSubmit={async (event) => {
         event.preventDefault()
         if (locked) return
         const fields = Object.fromEntries(new FormData(event.currentTarget))
@@ -77,11 +77,6 @@ export function IssueDialog({ issue, issues, projectId, projectKey, columnId, sp
           </div>
           {error && <p className="field-error wide" role="alert">{error}</p>}
         </fieldset>
-        <footer className="dialog-footer">
-          {issue && onDelete && <button type="button" className="icon-button danger-text delete-issue" aria-label="Delete issue" title="Delete issue" disabled={locked} onClick={() => { setError(''); setConfirmDelete(true) }}><Trash2 size={17} /></button>}
-          <button type="button" className="button secondary" disabled={busy} onClick={onClose}>Cancel</button>
-          {(!locked || busy) && <button type="submit" className="button primary" disabled={locked}>{busy ? 'Saving...' : issue ? 'Save changes' : 'Create issue'}</button>}
-        </footer>
       </form>
       {issue && !issue.parentId && <section className="issue-subtasks">
         <div className="issue-section-heading"><h3><CornerDownRight size={17} /> Subtasks</h3><span>{subtasks.length}</span></div>
@@ -95,6 +90,11 @@ export function IssueDialog({ issue, issues, projectId, projectKey, columnId, sp
         }}><input value={subtaskTitle} maxLength={140} required placeholder="Subtask title" aria-label="Subtask title" onChange={(event) => setSubtaskTitle(event.target.value)} disabled={busy} /><button type="submit" className="button secondary" disabled={busy || !subtaskTitle.trim()}><Plus size={16} /> Add</button></form>}
         {subtaskError && <p className="field-error" role="alert">{subtaskError}</p>}
       </section>}
+      <footer className="dialog-footer">
+        {issue && onDelete && <button type="button" className="icon-button danger-text delete-issue" aria-label="Delete issue" title="Delete issue" disabled={locked} onClick={() => { setError(''); setConfirmDelete(true) }}><Trash2 size={17} /></button>}
+        <button type="button" className="button secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        {(!locked || busy) && <button type="submit" form="issue-edit-form" className="button primary" disabled={locked}>{busy ? 'Saving...' : issue ? 'Save changes' : 'Create issue'}</button>}
+      </footer>
       </div>
       {issue && <aside className="issue-dialog-side" aria-label="Issue attachments and activity">
         <IssueAttachments projectId={projectId} issueId={issue.id} canEdit={!locked} commentRevision={commentRevision} />
