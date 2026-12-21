@@ -9,7 +9,7 @@ import SavedViews from '../components/SavedViews.jsx'
 import MyWork from '../components/MyWork.jsx'
 import NotificationInbox from '../components/NotificationInbox.jsx'
 import ThemeToggle from '../components/ThemeToggle.jsx'
-import { fetchWorkspace, issueKey, moveIssue, priorities, putWorkspace, types } from '../services/workspaceStore.js'
+import { fetchWorkspace, issueKey, moveIssue, priorities, putWorkspace, rebaseIssueMove, types } from '../services/workspaceStore.js'
 import { apiRequest, presentPerson, roleLabels } from '../services/projectApi.js'
 import { projectBackground } from '../services/projectBackground.js'
 
@@ -190,7 +190,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
     setReloadKey((key) => key + 1)
   }
 
-  async function commit(next, { optimistic = false } = {}) {
+  async function commit(next, { optimistic = false, rebase } = {}) {
     if (saving.current) return 'A save is already in progress.'
     if (revision.current === null) return 'Reload the server board before making changes.'
     liveRequest.current?.abort()
@@ -206,11 +206,33 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
       setConnection({ state: 'connected', message: '' })
       return ''
     } catch (error) {
+      let problem = error
+      const hadConflict = error.status === 409
+      if (error.status === 409 && rebase) {
+        try {
+          const latest = await fetchWorkspace(projectId)
+          const rebased = rebase(previous, latest.workspace)
+          if (rebased) {
+            const saved = await putWorkspace(projectId, rebased, latest.revision)
+            revision.current = saved.revision
+            setWorkspace(saved.workspace)
+            setPeople(latest.people.map(presentPerson))
+            onProjectChanged(projectId, saved.workspace.name, latest.role, latest.archived)
+            setConnection({ state: 'connected', message: '' })
+            return ''
+          }
+          applySnapshot(latest)
+          setConnection({ state: 'error', message: 'This issue changed while you moved it. Review the latest board and try again.' })
+          return 'This issue changed while you moved it.'
+        } catch (retryError) {
+          problem = retryError
+        }
+      }
       if (optimistic) setWorkspace(previous)
-      if (error.status === 401) onAccessChanged()
-      const needsRefresh = [403, 409].includes(error.status)
+      if (problem.status === 401) onAccessChanged()
+      const needsRefresh = hadConflict || [403, 409].includes(problem.status)
       if (needsRefresh) revision.current = null
-      const message = error.status ? error.message : 'Could not save to the server. Try again.'
+      const message = problem.status ? problem.message : 'Could not save to the server. Try again.'
       setConnection({ state: needsRefresh ? 'conflict' : 'error', message })
       return message
     } finally {
@@ -309,7 +331,10 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
   }
 
   function moveBoardIssue(id, columnId, beforeId) {
-    commit({ ...workspace, issues: moveIssue(issues, id, columnId, beforeId) }, { optimistic: true })
+    commit({ ...workspace, issues: moveIssue(issues, id, columnId, beforeId) }, {
+      optimistic: true,
+      rebase: (previous, latest) => rebaseIssueMove(previous, latest, id, columnId, beforeId),
+    })
   }
 
   function bulkUpdateIssues(ids, field, value) {

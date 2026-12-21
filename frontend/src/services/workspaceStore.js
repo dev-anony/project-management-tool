@@ -19,3 +19,12 @@ export function moveIssue(issues, id, columnId, beforeId) {
   next.splice(index, 0, { ...issue, columnId })
   return next
 }
+
+export function rebaseIssueMove(previous, latest, id, columnId, beforeId) {
+  const before = previous.issues.find((issue) => issue.id === id)
+  const current = latest.issues.find((issue) => issue.id === id)
+  if (!before || !current || JSON.stringify(before) !== JSON.stringify(current)) return null
+  if (!latest.columns.some((column) => column.id === columnId)) return null
+  if (beforeId && !latest.issues.some((issue) => issue.id === beforeId && issue.columnId === columnId)) return null
+  return { ...latest, issues: moveIssue(latest.issues, id, columnId, beforeId) }
+}
