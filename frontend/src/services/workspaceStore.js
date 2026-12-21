@@ -48,3 +48,9 @@ export function sortIssues(issues, sort, columns, people) {
     return comparison * direction || a.number - b.number
   })
 }
+
+export function groupIssuesByColumn(issues, columns) {
+  const groups = new Map(columns.map((column) => [column.id, []]))
+  for (const issue of issues) groups.get(issue.columnId)?.push(issue)
+  return groups
+}

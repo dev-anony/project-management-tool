@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { ArrowDown, ArrowDownUp, ArrowUp, Bookmark, Bug, CalendarDays, ChevronLeft, ChevronRight, CornerDownRight, Equal, Ellipsis, GripVertical, Plus, SquareCheck, UserRound } from 'lucide-react'
-import { issueKey, sortIssues } from '../services/workspaceStore.js'
+import { groupIssuesByColumn, issueKey, sortIssues } from '../services/workspaceStore.js'
 import { localDateKey, summarizeBoard } from '../services/boardInsights.js'
 
 function Avatar({ person }) {
@@ -61,7 +61,7 @@ function SortableIssue({ issue, projectKey, person, completed, onOpen, locked })
   )
 }
 
-function BoardColumn({ column, issues, allIssues, projectKey, people, menu, setMenu, onColumnAction, onOpen, onCreate, position, last, activeKind, locked, canManage }) {
+function BoardColumn({ column, issues, allIssues, projectKey, peopleById, menu, setMenu, onColumnAction, onOpen, onCreate, position, last, activeKind, locked, canManage }) {
   const { setNodeRef, setActivatorNodeRef, isOver, isDragging, transform, transition, attributes, listeners } = useSortable({ id: column.id, data: { kind: 'column', columnId: column.id }, disabled: { draggable: locked || !canManage, droppable: locked } })
   return (
     <section ref={setNodeRef} className={`board-column${isOver && activeKind === 'issue' ? ' is-over' : ''}${isDragging ? ' sorting-column' : ''}`} data-tone={column.tone} style={activeKind === 'column' ? { transform: CSS.Translate.toString(transform), transition } : undefined} aria-label={column.name}>
@@ -86,7 +86,7 @@ function BoardColumn({ column, issues, allIssues, projectKey, people, menu, setM
       </header>
       <div className="column-issues">
         <SortableContext items={issues.map((issue) => issue.id)} strategy={verticalListSortingStrategy}>
-          {issues.map((issue) => <SortableIssue key={issue.id} issue={issue} projectKey={projectKey} person={people.find((person) => person.id === issue.assignee)} completed={column.tone === 'green'} onOpen={onOpen} locked={locked} />)}
+          {issues.map((issue) => <SortableIssue key={issue.id} issue={issue} projectKey={projectKey} person={peopleById.get(issue.assignee)} completed={column.tone === 'green'} onOpen={onOpen} locked={locked} />)}
         </SortableContext>
         {!issues.length && <div className="empty-column">{allIssues.length ? 'No matching issues' : 'No issues yet'}</div>}
       </div>
@@ -132,6 +132,9 @@ export default function WorkspaceBoard({ columns, issues, allIssues, projectKey,
   const [isPanning, setIsPanning] = useState(false)
   const pan = useRef(null)
   const activeIssue = drag?.kind === 'issue' && issues.find((issue) => issue.id === drag.id)
+  const visibleByColumn = useMemo(() => groupIssuesByColumn(issues, columns), [issues, columns])
+  const allByColumn = useMemo(() => groupIssuesByColumn(allIssues, columns), [allIssues, columns])
+  const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people])
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
@@ -186,12 +189,12 @@ export default function WorkspaceBoard({ columns, issues, allIssues, projectKey,
       <div className={`board-scroll${isPanning ? ' is-panning' : ''}${locked ? ' board-locked' : ''}${canManage ? '' : ' board-no-column-drag'}`} onPointerDown={startPan} onPointerMove={movePan} onLostPointerCapture={stopPan}>
         <div className="board-track">
           <SortableContext items={columns.map((column) => column.id)} strategy={horizontalListSortingStrategy}>
-            {columns.map((column, index) => <BoardColumn key={column.id} column={column} issues={issues.filter((issue) => issue.columnId === column.id)} allIssues={allIssues.filter((issue) => issue.columnId === column.id)} projectKey={projectKey} people={people} position={index} last={index === columns.length - 1} activeKind={drag?.kind} locked={locked} canManage={canManage} menu={menu} setMenu={setMenu} onColumnAction={onColumnAction} onOpen={onOpen} onCreate={onCreate} />)}
+            {columns.map((column, index) => <BoardColumn key={column.id} column={column} issues={visibleByColumn.get(column.id)} allIssues={allByColumn.get(column.id)} projectKey={projectKey} peopleById={peopleById} position={index} last={index === columns.length - 1} activeKind={drag?.kind} locked={locked} canManage={canManage} menu={menu} setMenu={setMenu} onColumnAction={onColumnAction} onOpen={onOpen} onCreate={onCreate} />)}
           </SortableContext>
           {canManage && <button type="button" className="add-column" disabled={locked} onClick={onAdd} aria-label="Add column" title="Add column"><Plus size={19} /></button>}
         </div>
       </div>
-      <DragOverlay dropAnimation={null}>{activeIssue && <div className="card-preview"><IssueCard issue={activeIssue} projectKey={projectKey} person={people.find((person) => person.id === activeIssue.assignee)} completed={columns.find((column) => column.id === activeIssue.columnId)?.tone === 'green'} onOpen={() => {}} /></div>}</DragOverlay>
+      <DragOverlay dropAnimation={null}>{activeIssue && <div className="card-preview"><IssueCard issue={activeIssue} projectKey={projectKey} person={peopleById.get(activeIssue.assignee)} completed={columns.find((column) => column.id === activeIssue.columnId)?.tone === 'green'} onOpen={() => {}} /></div>}</DragOverlay>
     </DndContext>
   )
 }

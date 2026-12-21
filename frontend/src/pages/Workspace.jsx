@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { arrayMove } from '@dnd-kit/sortable'
 import { Archive, ArchiveRestore, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, CircleAlert, Command, Ellipsis, Kanban, LayoutGrid, List, ListTodo, LoaderCircle, LogOut, Menu, Palette, Plus, Search, SlidersHorizontal, Sparkles, Users, X } from 'lucide-react'
 import WorkspaceBoard, { IssueList, WorkspaceInsights } from '../components/WorkspaceBoard.jsx'
@@ -62,15 +62,16 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
   const locked = archived || role === 'viewer' || signingOut || busy || connection.state === 'loading' || connection.state === 'offline' || connection.state === 'conflict'
   const filterCount = Object.values(filters).filter(Boolean).length
   const term = query.trim().toLowerCase()
+  const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people])
   const isPersonal = view === 'My Work'
   const profileProject = !isPersonal && profileMembership?.id === projectId ? profileMembership : null
   const profileRole = roleLabels[profileProject?.role]
   const isPeople = view === 'People' && canManage
-  const visibleIssues = issues.filter((issue) => {
-    const matchesSearch = !term || [issueKey(issue, projectKey), issue.title, issue.label, issue.description, people.find((person) => person.id === issue.assignee)?.name].some((text) => text?.toLowerCase().includes(term))
+  const visibleIssues = useMemo(() => issues.filter((issue) => {
+    const matchesSearch = !term || [issueKey(issue, projectKey), issue.title, issue.label, issue.description, peopleById.get(issue.assignee)?.name].some((text) => text?.toLowerCase().includes(term))
     return matchesSearch && (!filters.type || filters.type === issue.type) && (!filters.priority || filters.priority === issue.priority) && (!filters.assignee || filters.assignee === (issue.assignee || 'unassigned'))
-  })
-  const boardIssues = boardScope === 'active' && activeSprint ? visibleIssues.filter((issue) => issue.sprintId === activeSprint.id) : visibleIssues
+  }), [issues, term, projectKey, peopleById, filters.type, filters.priority, filters.assignee])
+  const boardIssues = useMemo(() => boardScope === 'active' && activeSprint ? visibleIssues.filter((issue) => issue.sprintId === activeSprint.id) : visibleIssues, [boardScope, activeSprint, visibleIssues])
 
   const applySnapshot = useCallback((snapshot) => {
     revision.current = snapshot.revision

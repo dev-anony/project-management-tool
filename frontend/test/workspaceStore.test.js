@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { rebaseIssueMove, sortIssues } from '../src/services/workspaceStore.js'
+import { groupIssuesByColumn, rebaseIssueMove, sortIssues } from '../src/services/workspaceStore.js'
 
 const columns = [{ id: 'todo' }, { id: 'done' }]
 const previous = { columns, issues: [
@@ -40,4 +40,12 @@ test('sorts issues by project status, priority, assignee, and title without muta
   assert.deepEqual(ids('assignee'), ['b', 'a', 'c'])
   assert.deepEqual(ids('title'), ['b', 'c', 'a'])
   assert.deepEqual(work.map((issue) => issue.id), ['a', 'b', 'c'])
+})
+
+test('groups visible issues once while retaining their board order', () => {
+  const work = [previous.issues[0], { id: 'c', columnId: 'done' }, previous.issues[1]]
+  const groups = groupIssuesByColumn(work, columns)
+  assert.deepEqual(groups.get('todo').map((issue) => issue.id), ['a', 'b'])
+  assert.deepEqual(groups.get('done').map((issue) => issue.id), ['c'])
+  assert.deepEqual(work.map((issue) => issue.id), ['a', 'c', 'b'])
 })
