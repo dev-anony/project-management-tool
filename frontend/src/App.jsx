@@ -73,8 +73,16 @@ function App() {
   const [session, setSession] = useState(undefined)
   const [error, setError] = useState('')
   const [activeProjectId, setActiveProjectId] = useState(() => new URLSearchParams(location.search).get('project'))
-  const [incomingIssue, setIncomingIssue] = useState(null)
-  const clearIncomingIssue = useCallback(() => setIncomingIssue(null), [])
+  const [incomingIssue, setIncomingIssue] = useState(() => {
+    const params = new URLSearchParams(location.search)
+    return params.get('project') && params.get('issue') ? { projectId: params.get('project'), issueId: params.get('issue') } : null
+  })
+  const clearIncomingIssue = useCallback(() => {
+    const url = new URL(location.href)
+    url.searchParams.delete('issue')
+    history.replaceState(history.state, '', url)
+    setIncomingIssue(null)
+  }, [])
   const [accountMode, setAccountMode] = useState('login')
   const setup = new URLSearchParams(useSyncExternalStore(subscribeToSetupLink, getSetupHash).slice(1))
   const invite = setup.get('invite')
@@ -101,6 +109,8 @@ function App() {
   function selectProject(id, issueId) {
     const url = new URL(location.href)
     url.searchParams.set('project', id)
+    if (issueId) url.searchParams.set('issue', issueId)
+    else url.searchParams.delete('issue')
     history.replaceState(history.state, '', url)
     setIncomingIssue(issueId ? { projectId: id, issueId } : null)
     setActiveProjectId(id)

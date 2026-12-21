@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, ArrowLeft, Check, CornerDownRight, ListChecks, Plus, SquareCheck, Trash2, X } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, Check, CornerDownRight, Link2, ListChecks, Plus, SquareCheck, Trash2, X } from 'lucide-react'
 import { apiRequest } from '../services/projectApi.js'
 import { issueKey, priorities, types } from '../services/workspaceStore.js'
 import IssueActivity from './IssueActivity.jsx'
@@ -32,6 +32,7 @@ export function IssueDialog({ issue, issues, projectId, projectKey, columnId, sp
   const [checklist, setChecklist] = useState(issue?.checklist ?? [])
   const [subtaskTitle, setSubtaskTitle] = useState('')
   const [subtaskError, setSubtaskError] = useState('')
+  const [copied, setCopied] = useState(false)
   const parent = issues.find((item) => item.id === issue?.parentId)
   const subtasks = issues.filter((item) => item.parentId === issue?.id && issue?.id)
   if (confirmDelete) return (
@@ -92,6 +93,14 @@ export function IssueDialog({ issue, issues, projectId, projectKey, columnId, sp
       </section>}
       <footer className="dialog-footer">
         {issue && onDelete && <button type="button" className="icon-button danger-text delete-issue" aria-label="Delete issue" title="Delete issue" disabled={locked} onClick={() => { setError(''); setConfirmDelete(true) }}><Trash2 size={17} /></button>}
+        {issue && <button type="button" className="icon-button" aria-label={copied ? 'Issue link copied' : 'Copy issue link'} title={copied ? 'Link copied' : 'Copy issue link'} onClick={async () => {
+          const link = new URL(location.href)
+          link.searchParams.set('project', projectId)
+          link.searchParams.set('issue', issue.id)
+          try { await navigator.clipboard.writeText(link.toString()); setCopied(true) }
+          catch { setError('Could not copy the issue link.') }
+        }}>{copied ? <Check size={17} /> : <Link2 size={17} />}</button>}
+        {copied && <span className="copy-feedback" role="status">Link copied</span>}
         <button type="button" className="button secondary" disabled={busy} onClick={onClose}>Cancel</button>
         {(!locked || busy) && <button type="submit" form="issue-edit-form" className="button primary" disabled={locked}>{busy ? 'Saving...' : issue ? 'Save changes' : 'Create issue'}</button>}
       </footer>
