@@ -340,11 +340,15 @@ test('project access, account setup, role enforcement, and board persistence', {
   });
   assert.equal(savedPersonal.status, 200);
   await assertRevision(personalEvents, 2);
-  const results = await Promise.all([put(moved, 1, member), put(moved, 1, member)]);
+  const competing = { ...moved, issues: [{ ...moved.issues[0], description: 'Updated by the project admin' }] };
+  const results = await Promise.all([put(moved, 1, member), put(competing, 1, admin)]);
   assert.deepEqual(results.map((response) => response.status).sort(), [200, 409]);
-  await Promise.all(results.map((response) => response.json()));
+  const [memberWrite, adminWrite] = await Promise.all(results.map((response) => response.json()));
+  assert.match((results[0].status === 409 ? memberWrite : adminWrite).message, /reload/i);
   await assertRevision(memberEvents, 2);
   await assertRevision(viewerEvents, 2);
+  const winningBoard = results[0].status === 200 ? moved : competing;
+  assert.equal((await (await request('workspace', { cookie: member })).json()).workspace.issues[0].description ?? '', winningBoard.issues[0].description ?? '');
   const myWork = await request('projects/mine', { cookie: member });
   assert.equal(myWork.status, 200);
   assert.equal(myWork.headers.get('cache-control'), 'no-store');
@@ -446,11 +450,14 @@ test('project access, account setup, role enforcement, and board persistence', {
   const seeded = await request(personalPath, { method: 'PUT', body: { workspace: assignedBoard, revision: personalBeforeArchive.revision }, cookie: member });
   assert.equal(seeded.status, 200);
   const seededRevision = (await seeded.json()).revision;
+  const archiveEvents = await openEvents(`${personalPath}/events`, member);
+  await assertRevision(archiveEvents, seededRevision);
   const archivePath = `${personalPath}/archive`;
   assert.equal((await request('projects/studio/archive', { method: 'PATCH', body: { archived: true }, cookie: viewer })).status, 403);
   const archived = await request(archivePath, { method: 'PATCH', body: { archived: true }, cookie: member });
   assert.equal(archived.status, 200);
   assert.deepEqual(await archived.json(), { archived: true });
+  await assertRevision(archiveEvents, seededRevision + 1);
   assert.equal((await (await request(personalPath, { cookie: member })).json()).archived, true);
   assert.equal((await (await request('projects', { cookie: member })).json()).projects.find((entry) => entry.id === personalProject.id).archived, true);
   assert.equal((await request(personalPath, { method: 'PUT', body: { workspace: assignedBoard, revision: seededRevision + 1 }, cookie: member })).status, 423);
@@ -459,6 +466,8 @@ test('project access, account setup, role enforcement, and board persistence', {
   const restored = await request(archivePath, { method: 'PATCH', body: { archived: false }, cookie: member });
   assert.equal(restored.status, 200);
   assert.deepEqual(await restored.json(), { archived: false });
+  await assertRevision(archiveEvents, seededRevision + 2);
+  archiveEvents.close();
   assert.equal((await (await request(personalPath, { cookie: member })).json()).archived, false);
   assert.equal((await (await request('projects/mine', { cookie: member })).json()).items.length, 1);
 
