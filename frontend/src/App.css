@@ -93,6 +93,10 @@
 .view-heading { gap: 10px; flex-wrap: wrap; }
 .view-heading h2 { font-size: 18px; line-height: 1.25; font-weight: 730; }
 .view-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.save-state { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.save-state.failed { color: var(--danger-ink); }
+.save-spinner { animation: save-turn 1.2s linear infinite; }
+@keyframes save-turn { to { transform: rotate(360deg); } }
 .my-work .view-toolbar { flex-wrap: wrap; padding-block: 8px; }
 .my-work-actions { display: flex; align-items: center; gap: 8px; }
 .my-work-actions select { height: 34px; max-width: min(190px, 55vw); border: 1px solid var(--line); padding: 0 8px; color: var(--secondary-ink); font-size: 13px; }
@@ -123,6 +127,12 @@
 .filter-count { display: grid; place-items: center; min-width: 17px; height: 17px; background: var(--accent-hover); font-size: 10px; }
 
 .board-scroll { overflow-x: auto; scrollbar-color: var(--scroll-thumb) var(--surface); scrollbar-width: thin; padding: 0 var(--gutter) 16px; }
+.board-skeleton { display: flex; gap: 13px; overflow: hidden; padding: 0 var(--gutter) 16px; }
+.skeleton-column { display: grid; align-content: start; gap: 9px; flex: 0 0 304px; min-height: 320px; padding: 12px 9px; border: 1px solid var(--line); border-top: 3px solid var(--status-neutral); background: var(--lane); }
+.skeleton-heading, .skeleton-card { display: block; background: var(--panel); animation: skeleton-pulse 1.4s ease-in-out infinite alternate; }
+.skeleton-heading { width: 38%; height: 17px; margin: 2px 3px 9px; background: var(--surface); }
+.skeleton-card { height: 94px; border: 1px solid var(--line); }
+@keyframes skeleton-pulse { to { opacity: .5; } }
 .board-scroll.is-panning { cursor: grabbing; user-select: none; }
 .board-locked .draggable-issue .issue-open { cursor: pointer; }
 .board-locked .column-drag-surface { cursor: default; }
@@ -438,6 +448,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar { transition: none; }
+  .save-spinner, .skeleton-heading, .skeleton-card { animation: none; }
 }
 .access-page { min-height: 100dvh; display: grid; place-items: center; padding: 18px; background: var(--sidebar-surface); }
 .access-panel { display: grid; gap: 16px; width: min(100%, 386px); background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--primary-fill); padding: 25px; box-shadow: 0 12px 32px var(--shadow-soft); }
