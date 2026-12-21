@@ -78,6 +78,14 @@
 .tab { gap: 7px; height: 100%; border-bottom: 2px solid transparent; padding: 1px 3px 0; color: var(--secondary-ink); font-weight: 650; }
 .tab:hover { color: var(--primary); }
 .tab.active { border-bottom-color: var(--primary); color: var(--primary); }
+.saved-views-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 44px; padding: 5px var(--gutter); border-bottom: 1px solid var(--line); color: var(--muted); }
+.saved-views-bar > select { min-width: 142px; max-width: 210px; height: 31px; padding: 0 8px; border: 1px solid var(--control-line); background: var(--panel); color: var(--secondary-ink); font-size: 12px; }
+.saved-views-bar > .icon-button { width: 29px; height: 29px; }
+.saved-view-form { display: flex; align-items: center; gap: 7px; }
+.saved-view-form input { min-width: 120px; width: 160px; height: 31px; padding: 0 8px; border: 1px solid var(--control-line); background: var(--panel); color: var(--ink); font-size: 12px; }
+.saved-view-form .button { height: 31px; }
+.saved-view-confirm { display: inline-flex; align-items: center; gap: 7px; color: var(--secondary-ink); font-size: 12px; }
+.saved-view-confirm .icon-button { width: 25px; height: 25px; }
 .theme-toggle { border-color: var(--line); background: var(--panel); color: var(--primary); }
 .theme-toggle[aria-pressed="true"] { background: var(--accent-surface); border-color: var(--accent-line); }
 .view-content { flex: 1; min-width: 0; padding: 0 0 20px; }

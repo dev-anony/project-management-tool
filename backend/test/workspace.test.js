@@ -8,6 +8,7 @@ import cookieParser from 'cookie-parser';
 import mongoose from 'mongoose';
 import Workspace from '../src/models/Workspace.js';
 import IssueAttachment from '../src/models/IssueAttachment.js';
+import SavedView from '../src/models/SavedView.js';
 import User from '../src/models/Users.js';
 import Session from '../src/models/Session.js';
 import authRouter from '../src/routes/authRouter.js';
@@ -122,7 +123,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   const adminEmail = 'admin@example.test';
   const memberEmail = 'member@example.test';
   const viewerEmail = 'viewer@example.test';
-  await Promise.all([Workspace.init(), User.init(), Session.init()]);
+  await Promise.all([Workspace.init(), User.init(), Session.init(), SavedView.init()]);
   const { token, invite } = makeInvite(adminEmail, 'admin');
   const oldInvite = makeInvite('pending@example.test', 'member');
   await Workspace.create({ _id: 'studio', revision: 1, workspace: board, invites: [invite, oldInvite.invite] });
@@ -501,5 +502,19 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal((await request(personalPath, { method: 'PUT', body: { workspace: completedBoard, revision: plannedRevision + 1 }, cookie: member })).status, 200);
   const lateIssue = { ...board.issues[0], id: 'issue-3', number: 3, sprintId: sprint.id };
   assert.equal((await request(personalPath, { method: 'PUT', body: { workspace: { ...completedBoard, issues: [...completedBoard.issues, lateIssue], nextIssue: 4 }, revision: plannedRevision + 2 }, cookie: member })).status, 400);
+  const viewsPath = `${personalPath}/saved-views`;
+  const viewBody = { name: 'High priority', query: 'issue', filters: { type: '', priority: 'High', assignee: '' }, view: 'Board', boardScope: 'all' };
+  assert.equal((await post(viewsPath, { ...viewBody, filters: { ...viewBody.filters, priority: 'Invalid' } }, member)).status, 400);
+  assert.equal((await post(viewsPath, viewBody, platformAdmin)).status, 403);
+  const savedView = await post(viewsPath, viewBody, member);
+  assert.equal(savedView.status, 201);
+  const { item: ownView } = await savedView.json();
+  assert.equal((await post(viewsPath, { ...viewBody, name: 'HIGH PRIORITY' }, member)).status, 409);
+  assert.deepEqual((await (await request(viewsPath, { cookie: member })).json()).items.map(({ name }) => name), ['High priority']);
+  assert.deepEqual(await (await request(viewsPath, { cookie: viewer })).json(), { items: [] });
+  assert.equal((await post(viewsPath, { ...viewBody, name: 'My view' }, viewer)).status, 201);
+  assert.equal((await request(`${viewsPath}/${ownView.id}`, { method: 'DELETE', cookie: viewer })).status, 404);
+  assert.equal((await request(`${viewsPath}/${ownView.id}`, { method: 'DELETE', cookie: member })).status, 204);
+  assert.deepEqual(await (await request(viewsPath, { cookie: member })).json(), { items: [] });
 
 });

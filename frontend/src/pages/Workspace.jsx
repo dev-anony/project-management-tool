@@ -5,6 +5,7 @@ import WorkspaceBoard, { IssueList, WorkspaceInsights } from '../components/Work
 import { BackgroundDialog, CreateProjectDialog, IssueDialog, NameDialog, ProjectArchiveDialog } from '../components/WorkspaceDialogs.jsx'
 import ProjectPeople from '../components/ProjectPeople.jsx'
 import ProjectBacklog from '../components/ProjectBacklog.jsx'
+import SavedViews from '../components/SavedViews.jsx'
 import MyWork from '../components/MyWork.jsx'
 import NotificationInbox from '../components/NotificationInbox.jsx'
 import ThemeToggle from '../components/ThemeToggle.jsx'
@@ -411,6 +412,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
           </div>
         </div>
         {projectId && !isPersonal && <nav className="project-tabs" aria-label="Project views">{tabs.filter(({ name }) => name !== 'People' || canManage).map((tab) => <button type="button" key={tab.name} className={view === tab.name ? 'tab active' : 'tab'} aria-current={view === tab.name ? 'page' : undefined} onClick={() => navigate(tab.name)}><tab.Icon size={17} />{tab.name}</button>)}</nav>}
+        {projectId && !isPersonal && !isPeople && view !== 'Backlog' && <SavedViews key={projectId} projectId={projectId} current={{ view, query, filters, boardScope }} canSave={!archived && !signingOut && !busy} onAccessChanged={onAccessChanged} onApply={(saved) => { setView(saved.view); setQuery(saved.query); setFilters(saved.filters); setBoardScope(saved.boardScope); setMenu(null) }} />}
 
         {archived && !isPersonal && <div className="archive-banner" role="status"><Archive size={16} /> Archived project - read-only</div>}
         {sessionError && <div className="storage-warning" role="alert">{sessionError}</div>}

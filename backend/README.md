@@ -18,6 +18,8 @@ Run `npm install` and `npm run dev` from this directory. Use [.env.example](.env
 | `POST /api/notifications/:projectId/:notificationId/read`, `POST /api/notifications/read-all` | Mark your own notifications as read |
 | `POST /api/projects` | Any signed-in user; create a project and become its admin |
 | `PATCH /api/projects/:projectId/archive` | Project admin; archive or restore a project |
+| `GET` or `POST /api/projects/:projectId/saved-views` | Project member; list or save private search and filter views |
+| `DELETE /api/projects/:projectId/saved-views/:id` | Owner; delete a saved view |
 | `GET /api/projects/:projectId` | Project members |
 | `GET /api/projects/:projectId/events` | Project members; server-sent revision updates |
 | `PUT /api/projects/:projectId` | Admin or member; validates the snapshot and expected revision |

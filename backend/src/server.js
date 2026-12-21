@@ -10,6 +10,7 @@ import projectsRouter from './routes/projectsRouter.js';
 import notificationsRouter from './routes/notificationsRouter.js';
 import Workspace from './models/Workspace.js';
 import User from './models/Users.js';
+import SavedView from './models/SavedView.js';
 import { browserWrites } from './utils/projectAuth.js';
 
 import authRoutes from "./routes/authRouter.js";
@@ -22,7 +23,7 @@ if (frontendDist && !existsSync(join(frontendDist, 'index.html'))) {
 }
 
 await connectDB(mongoUri);
-await Promise.all([Workspace.init(), User.init()]);
+await Promise.all([Workspace.init(), User.init(), SavedView.init()]);
 
 app.use('/api', cookieParser(), browserWrites);
 app.use('/api/workspace', workspaceRouter);

@@ -3,6 +3,7 @@ import Workspace, { primaryProjectId } from '../models/Workspace.js';
 import peopleRouter, { projectPeople } from './projectPeopleRouter.js';
 import issueActivityRouter from './issueActivityRouter.js';
 import issueAttachmentsRouter, { removeIssueAttachments } from './issueAttachmentsRouter.js';
+import savedViewsRouter from './savedViewsRouter.js';
 import { requireSession } from '../utils/projectAuth.js';
 import { publishProjectRevision, streamProject } from '../utils/projectEvents.js';
 import { projectActivityLimit, recordIssueChanges } from '../utils/issueActivity.js';
@@ -43,6 +44,7 @@ router.use(async (req, res, next) => {
   return next();
 });
 router.use('/people', peopleRouter);
+router.use('/saved-views', savedViewsRouter);
 router.use('/issues', issueAttachmentsRouter);
 router.use('/issues', issueActivityRouter);
 router.get('/events', streamProject);
