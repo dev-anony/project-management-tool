@@ -16,6 +16,7 @@ const conflict = (res) => res.status(409).json({ message: 'This board changed el
 
 function canEditIssues(current, next) {
   if (current.name !== next.name || current.columns.length !== next.columns.length) return false;
+  if (JSON.stringify(current.sprints ?? []) !== JSON.stringify(next.sprints ?? [])) return false;
   if (current.columns.some((col, index) => {
     const other = next.columns[index];
     return col.id !== other.id || col.name !== other.name || col.tone !== other.tone;
@@ -82,6 +83,11 @@ router.put('/', async (req, res) => {
     await candidate.validate();
     const next = candidate.workspace.toObject();
     if (access.role === 'member' && !canEditIssues(project.workspace, next)) return forbidden(res);
+    const completedSprints = new Set(next.sprints.filter((sprint) => sprint.state === 'completed').map((sprint) => sprint.id));
+    const previousSprints = new Map(project.workspace.issues.map((issue) => [issue.id, issue.sprintId ?? '']));
+    if (next.issues.some((issue) => completedSprints.has(issue.sprintId) && previousSprints.get(issue.id) !== issue.sprintId)) {
+      return res.status(400).json({ message: 'You cannot add issues to a completed sprint.' });
+    }
 
     const members = new Set(project.members.map((entry) => String(entry.userId)));
     const previous = new Map(project.workspace.issues.map((issue) => [issue.id, issue.assignee]));

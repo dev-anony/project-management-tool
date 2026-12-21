@@ -14,6 +14,7 @@ An open-source trello/JIRA alternative for streamlining the product development 
 - Self-service account signup and project roles
 - Reversible project archiving with read-only access and admin restore
 - Kanban board, issue list, board insights, and cross-project My Work
+- Backlog and sprint planning with a focused active-sprint board view
 - Live board updates after saved changes, without refreshing the page
 - Ticket comments and recent activity history
 - Issue checklists and linked subtasks with their own status and assignee
@@ -88,8 +89,8 @@ Existing accounts and projects are retained. In **People**, project admins add a
 
 | Role | Access |
 | --- | --- |
-| Admin | Manage people and roles, manage columns and project settings, and create, edit, move, assign, or delete issues |
-| Member | Create, edit, move, and assign issues; cannot delete issues or change project settings |
+| Admin | Manage people and roles, manage columns, sprints, and project settings, and create, edit, move, assign, or delete issues |
+| Member | Create, edit, move, and assign issues to sprints; cannot delete issues or change project settings |
 | Viewer | View the board, issue list, and summary |
 
 Anyone signed in can use **Projects > +** to create a project with a unique issue key. The creator becomes that project's admin, even if they are only a Member or Viewer in another project. Each project has its own board and membership, and users only see projects they belong to.

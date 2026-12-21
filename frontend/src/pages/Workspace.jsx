@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { arrayMove } from '@dnd-kit/sortable'
-import { Archive, ArchiveRestore, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Command, Ellipsis, Kanban, LayoutGrid, List, LogOut, Menu, Palette, Plus, Search, SlidersHorizontal, Sparkles, Users, X } from 'lucide-react'
+import { Archive, ArchiveRestore, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, Command, Ellipsis, Kanban, LayoutGrid, List, ListTodo, LogOut, Menu, Palette, Plus, Search, SlidersHorizontal, Sparkles, Users, X } from 'lucide-react'
 import WorkspaceBoard, { IssueList, WorkspaceInsights } from '../components/WorkspaceBoard.jsx'
 import { BackgroundDialog, CreateProjectDialog, IssueDialog, NameDialog, ProjectArchiveDialog } from '../components/WorkspaceDialogs.jsx'
 import ProjectPeople from '../components/ProjectPeople.jsx'
+import ProjectBacklog from '../components/ProjectBacklog.jsx'
 import MyWork from '../components/MyWork.jsx'
 import NotificationInbox from '../components/NotificationInbox.jsx'
 import ThemeToggle from '../components/ThemeToggle.jsx'
@@ -13,6 +14,7 @@ import { projectBackground } from '../services/projectBackground.js'
 
 const tabs = [
   { name: 'Board', Icon: Kanban },
+  { name: 'Backlog', Icon: ListTodo },
   { name: 'List', Icon: List },
   { name: 'Insights', Icon: ChartNoAxesColumnIncreasing },
   { name: 'People', Icon: Users },
@@ -24,6 +26,7 @@ function ProjectMark() {
 
 const emptyColumns = []
 const emptyIssues = []
+const emptySprints = []
 
 export default function Workspace({ user, project, projects, initialIssueId, onInitialIssueHandled, onProjectSelect, onProjectCreated, onProjectChanged, onAccessChanged, onSignOut, signingOut, sessionError }) {
   const [workspace, setWorkspace] = useState(null)
@@ -38,6 +41,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
   const [liveConnected, setLiveConnected] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [view, setView] = useState('Board')
+  const [boardScope, setBoardScope] = useState('all')
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState({ type: '', priority: '', assignee: '' })
   const [menu, setMenu] = useState(null)
@@ -49,6 +53,8 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
   const name = workspace?.name ?? project?.name ?? 'Projects'
   const columns = workspace?.columns ?? emptyColumns
   const issues = workspace?.issues ?? emptyIssues
+  const sprints = workspace?.sprints ?? emptySprints
+  const activeSprint = sprints.find((sprint) => sprint.state === 'active')
   const busy = connection.state === 'saving'
   const canManage = role === 'admin'
   const archived = Boolean(project?.archived)
@@ -63,6 +69,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
     const matchesSearch = !term || [issueKey(issue, projectKey), issue.title, issue.label, issue.description, people.find((person) => person.id === issue.assignee)?.name].some((text) => text?.toLowerCase().includes(term))
     return matchesSearch && (!filters.type || filters.type === issue.type) && (!filters.priority || filters.priority === issue.priority) && (!filters.assignee || filters.assignee === (issue.assignee || 'unassigned'))
   })
+  const boardIssues = boardScope === 'active' && activeSprint ? visibleIssues.filter((issue) => issue.sprintId === activeSprint.id) : visibleIssues
 
   const applySnapshot = useCallback((snapshot) => {
     revision.current = snapshot.revision
@@ -212,6 +219,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
 
   function navigate(next) {
     setDragging(false)
+    if (next === 'Backlog') setFilters({ type: '', priority: '', assignee: '' })
     if (isPersonal !== (next === 'My Work')) {
       setFilters({ type: '', priority: '', assignee: '' })
       setQuery('')
@@ -233,7 +241,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
   }
 
   const openIssue = (id) => openDialog({ type: 'issue', id })
-  const createIssue = (columnId) => openDialog({ type: 'issue', columnId })
+  const createIssue = (columnId) => openDialog({ type: 'issue', columnId, sprintId: view === 'Board' && boardScope === 'active' ? activeSprint?.id : '' })
   const closeDialog = () => { setDialog(null); onInitialIssueHandled() }
 
   function openProjectIssue(id, issueId) {
@@ -275,9 +283,10 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
     if (!parent) return 'This parent issue is no longer available.'
     if (!title.trim()) return 'Enter a subtask title.'
     const number = workspace.nextIssue
+    const parentSprint = sprints.find((sprint) => sprint.id === parent.sprintId)
     const subtask = {
       id: `issue-${number}`, number, parentId, title: title.trim(), columnId: parent.columnId,
-      type: 'Task', priority: 'Medium', description: '', assignee: '', label: '', dueDate: '', checklist: [],
+      sprintId: parentSprint?.state === 'completed' ? '' : parent.sprintId || '', type: 'Task', priority: 'Medium', description: '', assignee: '', label: '', dueDate: '', checklist: [],
     }
     return commit({ ...workspace, nextIssue: number + 1, issues: [...issues, subtask] })
   }
@@ -314,6 +323,21 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
       ? columns.map((column) => column.id === dialog.id ? { ...column, name: value } : column)
       : [...columns, { id: `column-${crypto.randomUUID()}`, name: value, tone: ['neutral', 'blue', 'violet', 'amber'][columns.length % 4] }]
     return saveAndClose({ ...workspace, columns: next })
+  }
+
+  function createSprint({ name: draftName, startDate, endDate }) {
+    const sprintName = draftName.trim()
+    if (!sprintName || !startDate || !endDate || startDate > endDate) return 'Enter a sprint name and a valid date range.'
+    if (sprints.some((sprint) => sprint.name.toLowerCase() === sprintName.toLowerCase())) return 'A sprint with this name already exists.'
+    return commit({ ...workspace, sprints: [...sprints, { id: `sprint-${crypto.randomUUID()}`, name: sprintName, startDate, endDate, state: 'planned' }] })
+  }
+
+  function changeSprintState(id, state) {
+    return commit({ ...workspace, sprints: sprints.map((sprint) => sprint.id === id ? { ...sprint, state } : sprint) })
+  }
+
+  function assignSprint(issueId, sprintId) {
+    return commit({ ...workspace, issues: issues.map((issue) => issue.id === issueId ? { ...issue, sprintId } : issue) }, { optimistic: true })
   }
 
   async function changeArchiveState(value) {
@@ -392,9 +416,10 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
         {sessionError && <div className="storage-warning" role="alert">{sessionError}</div>}
         {missingIssue && <div className="storage-warning" role="status">This issue is no longer available. <button className="text-button" type="button" onClick={onInitialIssueHandled}>Dismiss</button></div>}
         {isPersonal ? <MyWork query={query} onOpen={openProjectIssue} onAccessChanged={onAccessChanged} disabled={busy || signingOut} /> : !projectId ? <div className="empty-view"><LayoutGrid size={24} /><h2>No projects yet</h2><button type="button" className="button primary" onClick={() => openDialog({ type: 'createProject' })}><Plus size={16} /> Create project</button></div> : isPeople ? <ProjectPeople projectId={projectId} userId={user.id} disabled={locked} onChange={refresh} onAccessChanged={onAccessChanged} /> : <div className="view-content">
-          <div className="view-toolbar">
-            <div className="view-heading"><h2>{view === 'Board' ? 'Project board' : view === 'List' ? 'All issues' : 'Board insights'}</h2><span className="view-count">{visibleIssues.length} {visibleIssues.length === 1 ? 'issue' : 'issues'}</span></div>
+          {view !== 'Backlog' && <div className="view-toolbar">
+            <div className="view-heading"><h2>{view === 'Board' ? 'Project board' : view === 'List' ? 'All issues' : 'Board insights'}</h2><span className="view-count">{view === 'Board' ? boardIssues.length : visibleIssues.length} {(view === 'Board' ? boardIssues.length : visibleIssues.length) === 1 ? 'issue' : 'issues'}</span></div>
             <div className="toolbar-actions">
+              {view === 'Board' && activeSprint && <select className="board-scope" aria-label="Board scope" value={boardScope} onChange={(event) => setBoardScope(event.target.value)}><option value="all">All issues</option><option value="active">{activeSprint.name}</option></select>}
               <div className="team-avatars" aria-label="Project team">{people.slice(0, 5).map((person) => <button key={person.id} type="button" className={`avatar ${person.tone}`} title={`Filter by ${person.name}`} aria-label={`Filter by ${person.name}`} aria-pressed={filters.assignee === person.id} onClick={() => setFilters({ ...filters, assignee: filters.assignee === person.id ? '' : person.id })}>{person.initials}</button>)}</div>
               <div className="popover-anchor">
                 <button type="button" className={`button secondary filter-button${filterCount ? ' filtering' : ''}`} aria-expanded={menu === 'filters'} onClick={() => setMenu(menu === 'filters' ? null : 'filters')}><SlidersHorizontal size={16} /> Filter{filterCount ? <span className="filter-count">{filterCount}</span> : <ChevronDown size={13} />}</button>
@@ -407,13 +432,13 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
                 </div>}
               </div>
             </div>
-          </div>
+          </div>}
           {connection.message && <div className="storage-warning" role="status">{connection.message} {['offline', 'conflict'].includes(connection.state) && <button type="button" className="text-button" onClick={refresh}>Reload server board</button>}</div>}
-          {workspace && (view === 'Board' ? <WorkspaceBoard columns={columns} issues={visibleIssues} allIssues={issues} projectKey={projectKey} people={people} canManage={canManage} locked={locked} onOpen={openIssue} onCreate={role === 'viewer' ? undefined : createIssue} onMove={moveBoardIssue} onReorderColumn={reorderColumn} onDragChange={trackDrag} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Insights' ? <WorkspaceInsights columns={columns} issues={visibleIssues} people={people} projectKey={projectKey} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} projectKey={projectKey} people={people} onOpen={openIssue} />)}
+          {workspace && (view === 'Board' ? <WorkspaceBoard columns={columns} issues={boardIssues} allIssues={issues} projectKey={projectKey} people={people} canManage={canManage} locked={locked} onOpen={openIssue} onCreate={role === 'viewer' ? undefined : createIssue} onMove={moveBoardIssue} onReorderColumn={reorderColumn} onDragChange={trackDrag} onAdd={() => openDialog({ type: 'addColumn' })} onColumnAction={columnAction} menu={menu} setMenu={setMenu} /> : view === 'Backlog' ? <ProjectBacklog issues={visibleIssues} sprints={sprints} columns={columns} projectKey={projectKey} canManage={canManage} locked={locked} onOpen={openIssue} onAssign={assignSprint} onCreateSprint={createSprint} onChangeSprint={changeSprintState} /> : view === 'Insights' ? <WorkspaceInsights columns={columns} issues={visibleIssues} people={people} projectKey={projectKey} onOpen={openIssue} /> : <IssueList columns={columns} issues={visibleIssues} projectKey={projectKey} people={people} onOpen={openIssue} />)}
         </div>}
       </main>
       {dialog?.type === 'createProject' && <CreateProjectDialog onClose={closeDialog} onCreated={onProjectCreated} onAccessChanged={onAccessChanged} />}
-      {activeDialog?.type === 'issue' && <IssueDialog key={activeDialog.id ?? 'new'} issue={issues.find((issue) => issue.id === activeDialog.id)} issues={issues} projectId={projectId} projectKey={projectKey} columnId={activeDialog.columnId} columns={columns} people={people} userId={user.id} busy={busy} locked={locked} commentRevision={commentRevision} boardRevision={announcedRevision} canComment={role === 'admin' || role === 'member'} onClose={closeDialog} onSave={saveIssue} onCreateSubtask={createSubtask} onOpenRelated={openIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
+      {activeDialog?.type === 'issue' && <IssueDialog key={activeDialog.id ?? 'new'} issue={issues.find((issue) => issue.id === activeDialog.id)} issues={issues} projectId={projectId} projectKey={projectKey} columnId={activeDialog.columnId} sprintId={activeDialog.sprintId} columns={columns} sprints={sprints} people={people} userId={user.id} busy={busy} locked={locked} commentRevision={commentRevision} boardRevision={announcedRevision} canComment={!archived && (role === 'admin' || role === 'member')} onClose={closeDialog} onSave={saveIssue} onCreateSubtask={createSubtask} onOpenRelated={openIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
       {(dialog?.type === 'addColumn' || dialog?.type === 'renameColumn') && <NameDialog title={dialog.id ? 'Rename column' : 'Add column'} label="Column name" value={columns.find((column) => column.id === dialog.id)?.name} busy={busy} locked={locked} onClose={closeDialog} onSave={saveColumn} />}
       {dialog?.type === 'renameProject' && <NameDialog title="Rename project" label="Project name" value={name} busy={busy} locked={locked} onClose={closeDialog} onSave={(value) => saveAndClose({ ...workspace, name: value })} />}
       {dialog?.type === 'background' && <BackgroundDialog projectId={projectId} value={workspace?.background ?? 'auto'} busy={busy} locked={locked} onClose={closeDialog} onSave={(background) => saveAndClose({ ...workspace, background })} />}

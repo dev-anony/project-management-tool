@@ -12,6 +12,7 @@ const trackedFields = {
   type: 'Issue type',
   label: 'Label',
   dueDate: 'Due date',
+  sprintId: 'Sprint',
   description: 'Description',
 };
 
@@ -19,6 +20,8 @@ export async function recordIssueChanges(previous, next, authorName) {
   const issuesById = new Map(previous.issues.map((issue) => [issue.id, issue]));
   const previousColumns = new Map(previous.columns.map((column) => [column.id, column.name]));
   const nextColumns = new Map(next.columns.map((column) => [column.id, column.name]));
+  const previousSprints = new Map((previous.sprints ?? []).map((sprint) => [sprint.id, sprint.name]));
+  const nextSprints = new Map((next.sprints ?? []).map((sprint) => [sprint.id, sprint.name]));
   const assignees = new Set();
   for (const issue of next.issues) {
     const old = issuesById.get(issue.id);
@@ -29,8 +32,9 @@ export async function recordIssueChanges(previous, next, authorName) {
   }
   const people = assignees.size ? await User.find({ _id: { $in: [...assignees] } }).select('name').lean() : [];
   const names = new Map(people.map((person) => [String(person._id), person.name]));
-  function value(field, text, columns) {
+  function value(field, text, columns, sprints) {
     if (field === 'columnId') return columns.get(text) ?? text;
+    if (field === 'sprintId') return text ? sprints.get(text) ?? text : 'Backlog';
     if (field === 'assignee') return text ? names.get(text) ?? 'Team member' : 'Unassigned';
     return text;
   }
@@ -42,7 +46,7 @@ export async function recordIssueChanges(previous, next, authorName) {
       const from = old[key] ?? '';
       const to = issue[key] ?? '';
       if (from === to) return [];
-      return key === 'description' ? [{ field }] : [{ field, from: value(key, from, previousColumns), to: value(key, to, nextColumns) }];
+      return key === 'description' ? [{ field }] : [{ field, from: value(key, from, previousColumns, previousSprints), to: value(key, to, nextColumns, nextSprints) }];
     });
     if (old && JSON.stringify(old.checklist ?? []) !== JSON.stringify(issue.checklist ?? [])) changes.push({ field: 'Checklist' });
     return changes.length ? [{ issueId: issue.id, issueNumber: issue.number, authorName, createdAt, changes }] : [];

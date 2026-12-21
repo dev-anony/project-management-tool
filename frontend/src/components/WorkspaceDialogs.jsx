@@ -6,7 +6,7 @@ import IssueActivity from './IssueActivity.jsx'
 import IssueAttachments from './IssueAttachments.jsx'
 import { backgroundOptions, projectBackground } from '../services/projectBackground.js'
 
-function Modal({ title, kicker, onClose, busy, children }) {
+function Modal({ title, kicker, onClose, busy, wide, children }) {
   const ref = useRef(null)
   useEffect(() => {
     const dialog = ref.current
@@ -14,7 +14,7 @@ function Modal({ title, kicker, onClose, busy, children }) {
     return () => dialog.close()
   }, [])
   return (
-    <dialog ref={ref} className="workspace-dialog" aria-labelledby="dialog-title" aria-busy={busy} onCancel={(event) => { event.preventDefault(); if (!busy) onClose() }} onClick={(event) => { if (!busy && event.target === event.currentTarget) onClose() }}>
+    <dialog ref={ref} className={`workspace-dialog${wide ? ' issue-detail-dialog' : ''}`} aria-labelledby="dialog-title" aria-busy={busy} onCancel={(event) => { event.preventDefault(); if (!busy) onClose() }} onClick={(event) => { if (!busy && event.target === event.currentTarget) onClose() }}>
       <div className="dialog-inner">
         <header className="dialog-header">
           <div>{kicker && <div className="dialog-kicker"><SquareCheck size={15} /> {kicker}</div>}<h2 id="dialog-title">{title}</h2></div>
@@ -26,7 +26,7 @@ function Modal({ title, kicker, onClose, busy, children }) {
   )
 }
 
-export function IssueDialog({ issue, issues, projectId, projectKey, columnId, columns, people, userId, onClose, onSave, onCreateSubtask, onOpenRelated, onDelete, busy, locked, commentRevision, boardRevision, canComment }) {
+export function IssueDialog({ issue, issues, projectId, projectKey, columnId, sprintId, columns, sprints, people, userId, onClose, onSave, onCreateSubtask, onOpenRelated, onDelete, busy, locked, commentRevision, boardRevision, canComment }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
   const [checklist, setChecklist] = useState(issue?.checklist ?? [])
@@ -41,7 +41,9 @@ export function IssueDialog({ issue, issues, projectId, projectKey, columnId, co
     </Modal>
   )
   return (
-    <Modal title={!issue ? 'Create issue' : locked && !busy ? 'Issue details' : 'Edit issue'} kicker={issue && issueKey(issue, projectKey)} onClose={onClose} busy={busy}>
+    <Modal title={!issue ? 'Create issue' : locked && !busy ? 'Issue details' : 'Edit issue'} kicker={issue && issueKey(issue, projectKey)} onClose={onClose} busy={busy} wide={Boolean(issue)}>
+      <div className={issue ? 'issue-dialog-layout' : undefined}>
+      <div className="issue-dialog-main">
       <form onSubmit={async (event) => {
         event.preventDefault()
         if (locked) return
@@ -58,6 +60,7 @@ export function IssueDialog({ issue, issues, projectId, projectKey, columnId, co
           <label className="field wide">Title<input name="title" required maxLength={140} defaultValue={issue?.title} autoFocus placeholder="What needs to be done?" /></label>
           <label className="field wide">Description<textarea name="description" rows={3} maxLength={3000} defaultValue={issue?.description} placeholder="Add details" /></label>
           <label className="field">Status<select name="columnId" defaultValue={issue?.columnId || columnId || columns[0]?.id}>{columns.map((column) => <option key={column.id} value={column.id}>{column.name}</option>)}</select></label>
+          <label className="field">Sprint<select name="sprintId" defaultValue={issue?.sprintId || sprintId || ''}><option value="">Backlog</option>{sprints.filter((sprint) => sprint.state !== 'completed' || sprint.id === issue?.sprintId).map((sprint) => <option key={sprint.id} value={sprint.id}>{sprint.name}</option>)}</select></label>
           <label className="field">Assignee<select name="assignee" defaultValue={people.some((person) => person.id === issue?.assignee) ? issue.assignee : ''}><option value="">Unassigned</option>{people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
           <label className="field">Issue type<select name="type" defaultValue={issue?.type || 'Task'}>{types.map((type) => <option key={type}>{type}</option>)}</select></label>
           <label className="field">Priority<select name="priority" defaultValue={issue?.priority || 'Medium'}>{priorities.map((priority) => <option key={priority}>{priority}</option>)}</select></label>
@@ -92,8 +95,12 @@ export function IssueDialog({ issue, issues, projectId, projectKey, columnId, co
         }}><input value={subtaskTitle} maxLength={140} required placeholder="Subtask title" aria-label="Subtask title" onChange={(event) => setSubtaskTitle(event.target.value)} disabled={busy} /><button type="submit" className="button secondary" disabled={busy || !subtaskTitle.trim()}><Plus size={16} /> Add</button></form>}
         {subtaskError && <p className="field-error" role="alert">{subtaskError}</p>}
       </section>}
-      {issue && <IssueAttachments projectId={projectId} issueId={issue.id} canEdit={!locked} commentRevision={commentRevision} />}
-      {issue && <IssueActivity projectId={projectId} issueId={issue.id} commentRevision={commentRevision} boardRevision={boardRevision} canComment={canComment} people={people} userId={userId} />}
+      </div>
+      {issue && <aside className="issue-dialog-side" aria-label="Issue attachments and activity">
+        <IssueAttachments projectId={projectId} issueId={issue.id} canEdit={!locked} commentRevision={commentRevision} />
+        <IssueActivity projectId={projectId} issueId={issue.id} commentRevision={commentRevision} boardRevision={boardRevision} canComment={canComment} people={people} userId={userId} />
+      </aside>}
+      </div>
     </Modal>
   )
 }

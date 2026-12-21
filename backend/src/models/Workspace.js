@@ -4,6 +4,11 @@ const { Schema } = mongoose;
 const subdocument = { _id: false, strict: 'throw' };
 const identifier = { type: String, required: true, match: /^[a-zA-Z0-9-]{1,64}$/ };
 const positiveInteger = { type: Number, required: true, min: 1, validate: Number.isSafeInteger };
+const dateString = { type: String, required: true, validate: (value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+} };
 
 const columnSchema = new Schema({
   id: identifier,
@@ -17,12 +22,21 @@ const checklistItemSchema = new Schema({
   done: { type: Boolean, required: true },
 }, subdocument);
 
+const sprintSchema = new Schema({
+  id: identifier,
+  name: { type: String, required: true, trim: true, maxlength: 60 },
+  startDate: dateString,
+  endDate: dateString,
+  state: { type: String, required: true, enum: ['planned', 'active', 'completed'] },
+}, subdocument);
+
 const issueSchema = new Schema({
   id: identifier,
   number: positiveInteger,
   columnId: identifier,
   title: { type: String, required: true, trim: true, maxlength: 140 },
   parentId: { type: String, default: '', match: /^(?:[a-zA-Z0-9-]{1,64})?$/ },
+  sprintId: { type: String, default: '', match: /^(?:[a-zA-Z0-9-]{1,64})?$/ },
   checklist: { type: [checklistItemSchema], default: [], castNonArrays: false },
   description: { type: String, default: '', maxlength: 3000 },
   type: { type: String, required: true, enum: ['Story', 'Task', 'Bug'] },
@@ -47,6 +61,7 @@ const boardSchema = new Schema({
   background: { type: String, enum: projectBackgrounds, default: 'auto', required: true },
   nextIssue: positiveInteger,
   columns: { type: [columnSchema], castNonArrays: false },
+  sprints: { type: [sprintSchema], default: [], castNonArrays: false },
   issues: { type: [issueSchema], required: true, default: undefined, castNonArrays: false },
 }, subdocument);
 
@@ -56,10 +71,18 @@ boardSchema.path('columns').validate((columns) => (
   && new Set(columns.map((column) => column.name?.toLowerCase())).size === columns.length
 ), 'Columns must have unique IDs and names.');
 
+boardSchema.path('sprints').validate((sprints) => sprints.length <= 50 && sprints.every(Boolean)
+  && new Set(sprints.map((sprint) => sprint.id)).size === sprints.length
+  && new Set(sprints.map((sprint) => sprint.name?.toLowerCase())).size === sprints.length
+  && sprints.filter((sprint) => sprint.state === 'active').length <= 1
+  && sprints.every((sprint) => sprint.startDate <= sprint.endDate), 'Sprints must have valid dates and unique names, with at most one active sprint.');
+
 boardSchema.path('issues').validate(function (issues) {
   const columnIds = new Set(this.columns?.filter(Boolean).map((column) => column.id));
+  const sprintIds = new Set(this.sprints?.filter(Boolean).map((sprint) => sprint.id));
   const byId = new Map(issues.filter(Boolean).map((issue) => [issue.id, issue]));
   return issues.every((issue) => issue && columnIds.has(issue.columnId) && issue.number < this.nextIssue)
+    && issues.every((issue) => !issue.sprintId || sprintIds.has(issue.sprintId))
     && issues.every((issue) => !issue.parentId || (byId.has(issue.parentId) && !byId.get(issue.parentId).parentId))
     && new Set(issues.map((issue) => issue.id)).size === issues.length
     && new Set(issues.map((issue) => issue.number)).size === issues.length;

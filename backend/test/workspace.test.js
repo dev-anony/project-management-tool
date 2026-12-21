@@ -24,6 +24,7 @@ const board = {
   columns: [{ id: 'todo', name: 'To do', tone: 'neutral' }, { id: 'done', name: 'Done', tone: 'green' }],
   issues: [{ id: 'issue-1', number: 1, columnId: 'todo', title: 'First issue', type: 'Task', priority: 'Medium' }],
 };
+const sprint = { id: 'sprint-1', name: 'Sprint 1', startDate: '2026-07-01', endDate: '2026-07-14', state: 'planned' };
 
 test('validates board structure and issue references', async () => {
   const validate = (workspace) => new Workspace({ _id: 'studio', revision: 1, workspace }).validate();
@@ -43,6 +44,12 @@ test('validates board structure and issue references', async () => {
   await assert.rejects(validate({ ...withSubtask, nextIssue: 4, issues: [parent, child, { ...child, id: 'issue-3', number: 3, parentId: child.id }] }), { name: 'ValidationError' });
   await assert.rejects(validate({ ...withSubtask, issues: [{ ...parent, checklist: [parent.checklist[0], parent.checklist[0]] }, child] }), { name: 'ValidationError' });
   await assert.rejects(validate({ ...withSubtask, issues: [{ ...parent, checklist: [{ id: 'step-1', text: '', done: false }] }, child] }), { name: 'ValidationError' });
+  await validate({ ...board, sprints: [sprint], issues: [{ ...board.issues[0], sprintId: sprint.id }] });
+  await assert.rejects(validate({ ...board, issues: [{ ...board.issues[0], sprintId: 'missing' }] }), { name: 'ValidationError' });
+  await assert.rejects(validate({ ...board, sprints: [sprint, { ...sprint, id: 'sprint-2', name: 'SPRINT 1' }] }), { name: 'ValidationError' });
+  await assert.rejects(validate({ ...board, sprints: [{ ...sprint, endDate: '2026-06-30' }] }), { name: 'ValidationError' });
+  await assert.rejects(validate({ ...board, sprints: [{ ...sprint, startDate: '2026-02-30' }] }), { name: 'ValidationError' });
+  await assert.rejects(validate({ ...board, sprints: [{ ...sprint, state: 'active' }, { ...sprint, id: 'sprint-2', name: 'Sprint 2', state: 'active' }] }), { name: 'ValidationError' });
   const changed = { ...withSubtask, issues: [{ ...parent, checklist: [{ ...parent.checklist[0], done: true }] }, child] };
   const activity = await recordIssueChanges(withSubtask, changed, 'Tester');
   assert.deepEqual(activity.map((entry) => entry.changes.map((change) => change.field)), [['Checklist']]);
@@ -267,6 +274,7 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal((await put({ ...board, background: 'mint' }, 1, member)).status, 403);
   assert.equal((await put({ ...board, background: 'invalid' }, 1, admin)).status, 400);
   assert.equal((await put({ ...board, name: 'Changed' }, 1, member)).status, 403);
+  assert.equal((await put({ ...board, sprints: [sprint] }, 1, member)).status, 403);
   assert.equal((await put({ ...board, issues: [] }, 1, member)).status, 403);
   assert.equal((await put({ ...board, issues: [{ ...board.issues[0], assignee: new mongoose.Types.ObjectId().toString() }] }, 1, member)).status, 400);
   const moved = { ...board, issues: [{ ...board.issues[0], columnId: 'done', assignee: memberData.user.id }] };
@@ -481,5 +489,17 @@ test('project access, account setup, role enforcement, and board persistence', {
   const currentPersonal = await (await request(personalPath, { cookie: member })).json();
   assert.equal((await request(personalPath, { method: 'PUT', body: { revision: currentPersonal.revision, workspace: { ...currentPersonal.workspace, issues: currentPersonal.workspace.issues.filter((issue) => issue.id !== 'issue-1') } }, cookie: member })).status, 200);
   assert.equal(await IssueAttachment.countDocuments({ projectId: personalProject.id, issueId: 'issue-1' }), 0);
+  const planningSnapshot = await (await request(personalPath, { cookie: member })).json();
+  const planningBoard = { ...planningSnapshot.workspace, sprints: [sprint], issues: [{ ...board.issues[0], id: 'issue-2', number: 2, sprintId: sprint.id }], nextIssue: 3 };
+  const planned = await request(personalPath, { method: 'PUT', body: { workspace: planningBoard, revision: planningSnapshot.revision }, cookie: member });
+  assert.equal(planned.status, 200);
+  const plannedRevision = (await planned.json()).revision;
+  assert.equal((await request(personalPath, { method: 'PUT', body: { workspace: { ...planningBoard, sprints: [{ ...sprint, state: 'active' }] }, revision: plannedRevision }, cookie: viewer })).status, 403);
+  const activeBoard = { ...planningBoard, sprints: [{ ...sprint, state: 'active' }] };
+  assert.equal((await request(personalPath, { method: 'PUT', body: { workspace: activeBoard, revision: plannedRevision }, cookie: member })).status, 200);
+  const completedBoard = { ...activeBoard, sprints: [{ ...sprint, state: 'completed' }] };
+  assert.equal((await request(personalPath, { method: 'PUT', body: { workspace: completedBoard, revision: plannedRevision + 1 }, cookie: member })).status, 200);
+  const lateIssue = { ...board.issues[0], id: 'issue-3', number: 3, sprintId: sprint.id };
+  assert.equal((await request(personalPath, { method: 'PUT', body: { workspace: { ...completedBoard, issues: [...completedBoard.issues, lateIssue], nextIssue: 4 }, revision: plannedRevision + 2 }, cookie: member })).status, 400);
 
 });
