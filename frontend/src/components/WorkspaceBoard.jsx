@@ -5,6 +5,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { ArrowDown, ArrowDownUp, ArrowUp, Bookmark, Bug, CalendarDays, ChevronLeft, ChevronRight, CornerDownRight, Equal, Ellipsis, GripVertical, Plus, SquareCheck, UserRound } from 'lucide-react'
 import { groupIssuesByColumn, issueKey, sortIssues } from '../services/workspaceStore.js'
 import { localDateKey, summarizeBoard } from '../services/boardInsights.js'
+import { isCompletedColumn } from '../services/columnTones.js'
 
 function Avatar({ person }) {
   return person
@@ -76,7 +77,7 @@ function BoardColumn({ column, issues, allIssues, projectKey, peopleById, menu, 
           <button type="button" className="icon-button" disabled={locked} title="Column actions" aria-label={`${column.name} actions`} aria-expanded={menu === column.id} onClick={() => setMenu(menu === column.id ? null : column.id)}><Ellipsis size={18} /></button>
           {menu === column.id && (
             <div className="popover column-popover">
-              <button type="button" onClick={() => onColumnAction('rename', column.id)}>Rename column</button>
+              <button type="button" onClick={() => onColumnAction('edit', column.id)}>Edit column</button>
               <button type="button" disabled={position === 0} onClick={() => onColumnAction('left', column.id)}><ChevronLeft size={15} /> Move left</button>
               <button type="button" disabled={last} onClick={() => onColumnAction('right', column.id)}><ChevronRight size={15} /> Move right</button>
               <button type="button" className="danger-text" title={allIssues.length ? 'Move issues out before deleting' : undefined} disabled={allIssues.length > 0 || (position === 0 && last)} onClick={() => onColumnAction('delete', column.id)}>Delete column</button>
@@ -86,7 +87,7 @@ function BoardColumn({ column, issues, allIssues, projectKey, peopleById, menu, 
       </header>
       <div className="column-issues">
         <SortableContext items={issues.map((issue) => issue.id)} strategy={verticalListSortingStrategy}>
-          {issues.map((issue) => <SortableIssue key={issue.id} issue={issue} projectKey={projectKey} person={peopleById.get(issue.assignee)} completed={column.tone === 'green'} onOpen={onOpen} locked={locked} />)}
+          {issues.map((issue) => <SortableIssue key={issue.id} issue={issue} projectKey={projectKey} person={peopleById.get(issue.assignee)} completed={isCompletedColumn(column)} onOpen={onOpen} locked={locked} />)}
         </SortableContext>
         {!issues.length && <div className="empty-column">{allIssues.length ? 'No matching issues' : 'No issues yet'}</div>}
       </div>
@@ -194,7 +195,7 @@ export default function WorkspaceBoard({ columns, issues, allIssues, projectKey,
           {canManage && <button type="button" className="add-column" disabled={locked} onClick={onAdd} aria-label="Add column" title="Add column"><Plus size={19} /></button>}
         </div>
       </div>
-      <DragOverlay dropAnimation={null}>{activeIssue && <div className="card-preview"><IssueCard issue={activeIssue} projectKey={projectKey} person={peopleById.get(activeIssue.assignee)} completed={columns.find((column) => column.id === activeIssue.columnId)?.tone === 'green'} onOpen={() => {}} /></div>}</DragOverlay>
+      <DragOverlay dropAnimation={null}>{activeIssue && <div className="card-preview"><IssueCard issue={activeIssue} projectKey={projectKey} person={peopleById.get(activeIssue.assignee)} completed={isCompletedColumn(columns.find((column) => column.id === activeIssue.columnId))} onOpen={() => {}} /></div>}</DragOverlay>
     </DndContext>
   )
 }

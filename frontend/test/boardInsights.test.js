@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { localDateKey, summarizeBoard } from '../src/services/boardInsights.js'
+import { columnTones, isCompletedColumn } from '../src/services/columnTones.js'
 
 const columns = [{ id: 'todo', name: 'To do', tone: 'neutral' }, { id: 'done', name: 'Done', tone: 'green' }]
 const people = [{ id: 'a', name: 'Ava' }, { id: 'b', name: 'Ben' }]
@@ -26,4 +27,13 @@ test('empty boards and week boundaries stay valid', () => {
   assert.equal(summarizeBoard([], columns, people, '2026-12-28').completionRate, 0)
   assert.equal(summarizeBoard([issue(1, { dueDate: '2027-01-04' })], columns, people, '2026-12-28').dueSoon, 1)
   assert.equal(localDateKey(new Date(2026, 0, 2)), '2026-01-02')
+})
+
+test('column colors do not change completion semantics', () => {
+  assert.equal(new Set(columnTones.map(({ id }) => id)).size, 9)
+  assert.equal(isCompletedColumn({ tone: 'green' }), true)
+  const recolored = [{ id: 'todo', name: 'To do', tone: 'green', completed: false }, { id: 'done', name: 'Done', tone: 'rose', completed: true }]
+  const issues = [issue(1, { dueDate: '2026-07-23' }), issue(2, { columnId: 'done', dueDate: '2026-07-23' })]
+  const result = summarizeBoard(issues, recolored, people, '2026-07-24')
+  assert.deepEqual([result.completed, result.open, result.overdue], [1, 1, 1])
 })

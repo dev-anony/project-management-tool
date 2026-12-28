@@ -17,7 +17,7 @@ import projectsRouter from '../src/routes/projectsRouter.js';
 import notificationsRouter from '../src/routes/notificationsRouter.js';
 import { browserWrites, makeInvite } from '../src/utils/projectAuth.js';
 import { recordIssueChanges } from '../src/utils/issueActivity.js';
-import { describeProject } from '../src/utils/projectDirectory.js';
+import { describeProject, isCompletedColumn } from '../src/utils/projectDirectory.js';
 
 const board = {
   name: 'Test project',
@@ -30,6 +30,10 @@ const sprint = { id: 'sprint-1', name: 'Sprint 1', startDate: '2026-07-01', endD
 test('validates board structure and issue references', async () => {
   const validate = (workspace) => new Workspace({ _id: 'studio', revision: 1, workspace }).validate();
   await validate(board);
+  for (const tone of ['teal', 'rose', 'coral', 'indigo']) {
+    await validate({ ...board, columns: [{ ...board.columns[0], tone, completed: false }, { ...board.columns[1], completed: true }] });
+  }
+  await assert.rejects(validate({ ...board, columns: [{ ...board.columns[0], tone: 'neon' }, board.columns[1]] }), { name: 'ValidationError' });
   await assert.rejects(validate({ ...board, columns: [] }), { name: 'ValidationError' });
   await assert.rejects(validate({ ...board, background: '#000000' }), { name: 'ValidationError' });
   await assert.rejects(validate({ ...board, columns: [...board.columns, { id: 'dupe', name: 'DONE', tone: 'blue' }] }), { name: 'ValidationError' });
@@ -54,6 +58,12 @@ test('validates board structure and issue references', async () => {
   const changed = { ...withSubtask, issues: [{ ...parent, checklist: [{ ...parent.checklist[0], done: true }] }, child] };
   const activity = await recordIssueChanges(withSubtask, changed, 'Tester');
   assert.deepEqual(activity.map((entry) => entry.changes.map((change) => change.field)), [['Checklist']]);
+});
+
+test('column completion remains stable when its color changes', () => {
+  assert.equal(isCompletedColumn({ tone: 'green' }), true);
+  assert.equal(isCompletedColumn({ tone: 'green', completed: false }), false);
+  assert.equal(isCompletedColumn({ tone: 'rose', completed: true }), true);
 });
 
 test('describes archived projects without losing their membership role', () => {
@@ -231,6 +241,11 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal((await addPerson(memberEmail, 'admin')).status, 409);
   const memberData = await (await request('auth/me', { cookie: member })).json();
   assert.equal(memberData.projects.find(({ id }) => id === 'studio').role, 'member');
+  const memberSnapshot = await (await request('workspace', { cookie: member })).json();
+  const memberRecolor = { ...memberSnapshot.workspace, columns: memberSnapshot.workspace.columns.map((column) => ({
+    ...column, tone: 'coral', completed: false,
+  })) };
+  assert.equal((await put(memberRecolor, memberSnapshot.revision, member)).status, 403);
   assert.equal((await addPerson('other@example.test', 'admin', member)).status, 403);
   const viewer = await signup(viewerEmail, 'Project Viewer');
   assert.equal((await addPerson(viewerEmail, 'viewer')).status, 201);
@@ -525,5 +540,17 @@ test('project access, account setup, role enforcement, and board persistence', {
   assert.equal((await request(`${viewsPath}/${ownView.id}`, { method: 'DELETE', cookie: viewer })).status, 404);
   assert.equal((await request(`${viewsPath}/${ownView.id}`, { method: 'DELETE', cookie: member })).status, 204);
   assert.deepEqual(await (await request(viewsPath, { cookie: member })).json(), { items: [] });
+
+  const beforeRecolor = await (await request(personalPath, { cookie: member })).json();
+  const recoloredBoard = { ...beforeRecolor.workspace, columns: beforeRecolor.workspace.columns.map((column) => ({
+    ...column, tone: column.id === 'done' ? 'rose' : 'teal', completed: column.id === 'done',
+  })) };
+  const recolorBody = { revision: beforeRecolor.revision, workspace: recoloredBoard };
+  assert.equal((await request(personalPath, { method: 'PUT', body: recolorBody, cookie: viewer })).status, 403);
+  assert.equal((await request(personalPath, { method: 'PUT', body: recolorBody, cookie: member })).status, 200);
+  const afterRecolor = await (await request(personalPath, { cookie: member })).json();
+  assert.deepEqual(afterRecolor.workspace.columns.map(({ tone, completed }) => [tone, completed]), [
+    ['teal', false], ['teal', false], ['teal', false], ['rose', true],
+  ]);
 
 });

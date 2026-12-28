@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import Workspace, { primaryProjectId, projectKeyPattern } from '../models/Workspace.js';
 import { requireSession } from '../utils/projectAuth.js';
 import { publishProjectRevision } from '../utils/projectEvents.js';
-import { defaultColumns, describeProject, listProjects } from '../utils/projectDirectory.js';
+import { defaultColumns, describeProject, isCompletedColumn, listProjects } from '../utils/projectDirectory.js';
 import workspaceRouter from './workspaceRouter.js';
 
 const router = express.Router();
@@ -26,7 +26,7 @@ router.get('/mine', requireSession, async (req, res) => {
     return project.issues.map(({ id, number, title, priority, dueDate, columnId }) => ({
       id, number, title, priority, dueDate: dueDate || '',
       status: statuses.get(columnId)?.name ?? 'Unknown status',
-      completed: statuses.get(columnId)?.tone === 'green',
+      completed: isCompletedColumn(statuses.get(columnId)),
       project: { id: project._id, name: project.name, key: project.key ?? 'PS' },
     }));
   });

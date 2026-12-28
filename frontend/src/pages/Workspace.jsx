@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { arrayMove } from '@dnd-kit/sortable'
 import { Archive, ArchiveRestore, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronRight, CircleAlert, Command, Ellipsis, Kanban, LayoutGrid, List, ListTodo, LoaderCircle, LogOut, Menu, Palette, Plus, Search, SlidersHorizontal, Sparkles, Users, X } from 'lucide-react'
 import WorkspaceBoard, { IssueList, WorkspaceInsights } from '../components/WorkspaceBoard.jsx'
-import { BackgroundDialog, CreateProjectDialog, IssueDialog, NameDialog, ProjectArchiveDialog } from '../components/WorkspaceDialogs.jsx'
+import { BackgroundDialog, ColumnDialog, CreateProjectDialog, IssueDialog, NameDialog, ProjectArchiveDialog } from '../components/WorkspaceDialogs.jsx'
 import ProjectPeople from '../components/ProjectPeople.jsx'
 import ProjectBacklog from '../components/ProjectBacklog.jsx'
 import SavedViews from '../components/SavedViews.jsx'
@@ -12,6 +12,7 @@ import ThemeToggle from '../components/ThemeToggle.jsx'
 import { fetchWorkspace, issueKey, moveIssue, priorities, putWorkspace, rebaseIssueMove, types } from '../services/workspaceStore.js'
 import { apiRequest, presentPerson, roleLabels } from '../services/projectApi.js'
 import { projectBackground } from '../services/projectBackground.js'
+import { columnTones } from '../services/columnTones.js'
 
 const tabs = [
   { name: 'Board', Icon: Kanban },
@@ -317,8 +318,8 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
 
   function columnAction(action, id) {
     setMenu(null)
-    if (action === 'rename') {
-      openDialog({ type: 'renameColumn', id })
+    if (action === 'edit') {
+      openDialog({ type: 'editColumn', id })
       return
     }
     if (action === 'delete') {
@@ -351,11 +352,13 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
     if (from >= 0 && to >= 0 && from !== to) commit({ ...workspace, columns: arrayMove(columns, from, to) }, { optimistic: true })
   }
 
-  function saveColumn(value) {
-    if (columns.some((column) => column.id !== dialog.id && column.name.toLowerCase() === value.toLowerCase())) return 'A column with this name already exists.'
+  function saveColumn({ name, tone, completed }) {
+    if (!name) return 'Enter a column name.'
+    if (!columnTones.some((option) => option.id === tone)) return 'Choose a column color.'
+    if (columns.some((column) => column.id !== dialog.id && column.name.toLowerCase() === name.toLowerCase())) return 'A column with this name already exists.'
     const next = dialog.id
-      ? columns.map((column) => column.id === dialog.id ? { ...column, name: value } : column)
-      : [...columns, { id: `column-${crypto.randomUUID()}`, name: value, tone: ['neutral', 'blue', 'violet', 'amber'][columns.length % 4] }]
+      ? columns.map((column) => column.id === dialog.id ? { ...column, name, tone, completed } : column)
+      : [...columns, { id: `column-${crypto.randomUUID()}`, name, tone, completed }]
     return saveAndClose({ ...workspace, columns: next })
   }
 
@@ -475,7 +478,7 @@ export default function Workspace({ user, project, projects, initialIssueId, onI
       </main>
       {dialog?.type === 'createProject' && <CreateProjectDialog onClose={closeDialog} onCreated={onProjectCreated} onAccessChanged={onAccessChanged} />}
       {activeDialog?.type === 'issue' && <IssueDialog key={activeDialog.id ?? 'new'} issue={issues.find((issue) => issue.id === activeDialog.id)} issues={issues} projectId={projectId} projectKey={projectKey} columnId={activeDialog.columnId} sprintId={activeDialog.sprintId} columns={columns} sprints={sprints} people={people} userId={user.id} busy={busy} locked={locked} commentRevision={commentRevision} boardRevision={announcedRevision} canComment={!archived && (role === 'admin' || role === 'member')} onClose={closeDialog} onSave={saveIssue} onCreateSubtask={createSubtask} onOpenRelated={openIssue} onDelete={canManage ? (id) => saveAndClose({ ...workspace, issues: issues.filter((issue) => issue.id !== id) }) : undefined} />}
-      {(dialog?.type === 'addColumn' || dialog?.type === 'renameColumn') && <NameDialog title={dialog.id ? 'Rename column' : 'Add column'} label="Column name" value={columns.find((column) => column.id === dialog.id)?.name} busy={busy} locked={locked} onClose={closeDialog} onSave={saveColumn} />}
+      {(dialog?.type === 'addColumn' || dialog?.type === 'editColumn') && <ColumnDialog column={columns.find((column) => column.id === dialog.id)} suggestedTone={columnTones.find((option) => !columns.some((column) => column.tone === option.id))?.id ?? columnTones[columns.length % columnTones.length].id} busy={busy} locked={locked} onClose={closeDialog} onSave={saveColumn} />}
       {dialog?.type === 'renameProject' && <NameDialog title="Rename project" label="Project name" value={name} busy={busy} locked={locked} onClose={closeDialog} onSave={(value) => saveAndClose({ ...workspace, name: value })} />}
       {dialog?.type === 'background' && <BackgroundDialog projectId={projectId} value={workspace?.background ?? 'auto'} busy={busy} locked={locked} onClose={closeDialog} onSave={(background) => saveAndClose({ ...workspace, background })} />}
       {dialog?.type === 'archiveProject' && <ProjectArchiveDialog name={name} archived={archived} onClose={closeDialog} onConfirm={changeArchiveState} />}

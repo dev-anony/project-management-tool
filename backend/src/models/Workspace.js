@@ -13,7 +13,8 @@ const dateString = { type: String, required: true, validate: (value) => {
 const columnSchema = new Schema({
   id: identifier,
   name: { type: String, required: true, trim: true, maxlength: 42 },
-  tone: { type: String, required: true, enum: ['neutral', 'blue', 'violet', 'green', 'amber'] },
+  tone: { type: String, required: true, enum: ['neutral', 'blue', 'violet', 'green', 'amber', 'teal', 'rose', 'coral', 'indigo'] },
+  completed: { type: Boolean, default: undefined },
 }, subdocument);
 
 const checklistItemSchema = new Schema({

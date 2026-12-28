@@ -1,3 +1,5 @@
+import { isCompletedColumn } from './columnTones.js'
+
 export function localDateKey(date) {
   const pad = (value) => String(value).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
@@ -7,7 +9,7 @@ export function summarizeBoard(issues, columns, people, today) {
   const weekEnd = new Date(`${today}T12:00:00`)
   weekEnd.setDate(weekEnd.getDate() + 7)
   const weekKey = localDateKey(weekEnd)
-  const completedColumns = new Set(columns.filter((column) => column.tone === 'green').map((column) => column.id))
+  const completedColumns = new Set(columns.filter(isCompletedColumn).map((column) => column.id))
   const completed = issues.filter((issue) => completedColumns.has(issue.columnId)).length
   const open = issues.filter((issue) => !completedColumns.has(issue.columnId))
   const overdue = open.filter((issue) => issue.dueDate && issue.dueDate < today).length

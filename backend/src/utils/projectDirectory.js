@@ -1,11 +1,13 @@
 import Workspace from '../models/Workspace.js';
 
 export const defaultColumns = [
-  { id: 'todo', name: 'To do', tone: 'neutral' },
-  { id: 'progress', name: 'In progress', tone: 'blue' },
-  { id: 'review', name: 'In review', tone: 'violet' },
-  { id: 'done', name: 'Done', tone: 'green' },
+  { id: 'todo', name: 'To do', tone: 'neutral', completed: false },
+  { id: 'progress', name: 'In progress', tone: 'blue', completed: false },
+  { id: 'review', name: 'In review', tone: 'violet', completed: false },
+  { id: 'done', name: 'Done', tone: 'green', completed: true },
 ];
+
+export const isCompletedColumn = (column) => column?.completed ?? column?.tone === 'green';
 
 export const describeProject = (project, role) => ({
   id: project._id,

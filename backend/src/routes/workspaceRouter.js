@@ -20,7 +20,7 @@ function canEditIssues(current, next) {
   if (JSON.stringify(current.sprints ?? []) !== JSON.stringify(next.sprints ?? [])) return false;
   if (current.columns.some((col, index) => {
     const other = next.columns[index];
-    return col.id !== other.id || col.name !== other.name || col.tone !== other.tone;
+    return col.id !== other.id || col.name !== other.name || col.tone !== other.tone || col.completed !== other.completed;
   })) return false;
 
   const byId = new Map(next.issues.map((issue) => [issue.id, issue]));

@@ -5,6 +5,7 @@ import { issueKey, priorities, types } from '../services/workspaceStore.js'
 import IssueActivity from './IssueActivity.jsx'
 import IssueAttachments from './IssueAttachments.jsx'
 import { backgroundOptions, projectBackground } from '../services/projectBackground.js'
+import { columnTones, isCompletedColumn } from '../services/columnTones.js'
 
 function Modal({ title, kicker, onClose, busy, wide, children }) {
   const ref = useRef(null)
@@ -133,6 +134,37 @@ export function NameDialog({ title, label, value, onClose, onSave, busy, locked 
       </form>
     </Modal>
   )
+}
+
+export function ColumnDialog({ column, suggestedTone, onClose, onSave, busy, locked }) {
+  const [name, setName] = useState(column?.name ?? '')
+  const [tone, setTone] = useState(column?.tone ?? suggestedTone)
+  const [completed, setCompleted] = useState(column ? isCompletedColumn(column) : false)
+  const [error, setError] = useState('')
+  return <Modal title={column ? 'Edit column' : 'Add column'} onClose={onClose} busy={busy}>
+    <form onSubmit={async (event) => {
+      event.preventDefault()
+      if (locked) return
+      const problem = await onSave({ name: name.trim(), tone, completed })
+      if (problem) setError(problem)
+    }}>
+      <div className="dialog-body column-dialog-body">
+        <label className="field">Column name<input required autoFocus maxLength={42} value={name} disabled={locked} onChange={(event) => { setName(event.target.value); setError('') }} aria-invalid={Boolean(error)} /></label>
+        <fieldset className="column-tone-fieldset" disabled={locked}>
+          <legend>Color</legend>
+          <div className="column-tone-options">
+            {columnTones.map((option) => <label key={option.id} className="column-tone-option" title={option.label}>
+              <input type="radio" name="tone" value={option.id} aria-label={option.label} checked={tone === option.id} onChange={() => { setTone(option.id); setError('') }} />
+              <span className="column-tone-swatch" style={{ backgroundColor: `var(--status-${option.id})` }} aria-hidden="true">{tone === option.id && <Check size={17} />}</span>
+            </label>)}
+          </div>
+        </fieldset>
+        <label className="column-completed-option"><input type="checkbox" checked={completed} disabled={locked} onChange={(event) => setCompleted(event.target.checked)} /> Count as completed</label>
+        {error && <p className="field-error" role="alert">{error}</p>}
+      </div>
+      <footer className="dialog-footer"><button type="button" className="button secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="button primary" disabled={locked}>{busy ? 'Saving...' : column ? 'Save changes' : 'Add column'}</button></footer>
+    </form>
+  </Modal>
 }
 
 export function BackgroundDialog({ projectId, value, onClose, onSave, busy, locked }) {
