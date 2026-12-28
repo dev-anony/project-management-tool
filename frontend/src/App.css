@@ -166,7 +166,7 @@
 .column-count { min-width: 19px; height: 19px; padding: 0 4px; display: grid; place-items: center; line-height: 1; background: var(--lane-tint); color: var(--secondary-ink); font-size: 11px; font-weight: 650; }
 .column-options { margin-left: auto; }
 .column-options .icon-button { width: 29px; height: 29px; }
-.column-issues { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
+.column-issues { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable both-edges; }
 .column-issues::-webkit-scrollbar-thumb { background-color: var(--lane-accent); }
 @supports (-moz-appearance: none) {
   .column-issues { scrollbar-color: var(--lane-accent) transparent; }
