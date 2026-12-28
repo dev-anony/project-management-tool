@@ -60,7 +60,7 @@
 .local-mark { display: grid; place-items: center; width: 30px; height: 30px; background: var(--surface); color: var(--muted); }
 
 .workspace-main { min-width: 0; display: flex; flex-direction: column; }
-.workspace-main[data-project-background] { background: var(--project-canvas); }
+.workspace-main[data-project-background] { --scroll-thumb: color-mix(in srgb, var(--project-stripe) 70%, var(--project-canvas)); --scroll-thumb-hover: var(--project-stripe); background: var(--project-canvas); }
 .workspace-main[data-project-background] .workspace-header,
 .workspace-main[data-project-background] .project-tabs { background: var(--project-band); }
 .workspace-main[data-project-background] .workspace-header { box-shadow: inset 0 2px var(--project-stripe); }
@@ -167,10 +167,6 @@
 .column-options { margin-left: auto; }
 .column-options .icon-button { width: 29px; height: 29px; }
 .column-issues { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable both-edges; }
-.column-issues::-webkit-scrollbar-thumb { background-color: var(--lane-accent); }
-@supports (-moz-appearance: none) {
-  .column-issues { scrollbar-color: var(--lane-accent) transparent; }
-}
 .column-issues > .draggable-issue, .column-issues > .empty-column { flex: none; }
 .issue-card { position: relative; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 1px 2px var(--shadow-soft); }
 .issue-card:hover { border-color: var(--accent-line); box-shadow: 0 2px 5px var(--shadow-soft); }
