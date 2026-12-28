@@ -12,6 +12,7 @@
   --line: #d9e3e3;
   --control-line: #b7c8c8;
   --scroll-thumb: #a9bdbd;
+  --scroll-thumb-hover: #748f8e;
   --primary: #0a6d68;
   --primary-fill: #0b7972;
   --primary-hover: #08655f;
@@ -60,6 +61,7 @@
   --line: #3a494c;
   --control-line: #5a6c6e;
   --scroll-thumb: #63797a;
+  --scroll-thumb-hover: #94adab;
   --primary: #91ddd0;
   --primary-fill: #117e75;
   --primary-hover: #0c6c65;
